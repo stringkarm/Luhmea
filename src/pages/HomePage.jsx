@@ -32,7 +32,7 @@ export default function HomePage() {
   return (
     <div className="space-y-20 pb-20">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-espresso/10 bg-gradient-to-b from-cream via-cream-light to-cream pt-10 pb-16 sm:pt-16 sm:pb-24">
+      <section className="relative overflow-hidden border-b border-white/40 pt-10 pb-16 sm:pt-16 sm:pb-24">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -144,7 +144,7 @@ export default function HomePage() {
 
         <div className="mt-8 grid gap-6 md:grid-cols-2">
           {/* Beverages */}
-          <div className="rounded-3xl border border-espresso/10 bg-white p-6 shadow-soft">
+          <div className="rounded-3xl border border-white/60 bg-white/65 p-6 shadow-soft backdrop-blur-xl">
             <div className="mb-4 flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-caramel/15 text-caramel-dark">
                 <Coffee className="h-5 w-5" />
@@ -165,7 +165,7 @@ export default function HomePage() {
           </div>
 
           {/* Food */}
-          <div className="rounded-3xl border border-espresso/10 bg-white p-6 shadow-soft">
+          <div className="rounded-3xl border border-white/60 bg-white/65 p-6 shadow-soft backdrop-blur-xl">
             <div className="mb-4 flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sage/25 text-sage-dark">
                 <Utensils className="h-5 w-5" />

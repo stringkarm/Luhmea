@@ -13,6 +13,12 @@
   }
 }
 
+@layer components {
+  .glass-card {
+    @apply border border-white/60 bg-white/60 backdrop-blur-xl shadow-soft;
+  }
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;

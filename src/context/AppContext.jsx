@@ -2,8 +2,9 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { INITIAL_CATEGORIES, ACHIEVEMENTS_CATALOG } from '../data/categories';
 import { SEED_USERS } from '../data/seedUsers';
 import { SEED_RECIPES, SEED_COMMENTS, SEED_REPORTS } from '../data/seedRecipes';
+import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
-const STORAGE_KEY = 'luhmea_platform_state_v1';
+const STORAGE_KEY = 'luhmea_platform_state_v2';
 
 const AppContext = createContext(null);
 
@@ -18,14 +19,10 @@ function loadInitialState() {
         recipes: parsed.recipes || SEED_RECIPES,
         comments: parsed.comments || SEED_COMMENTS,
         reports: parsed.reports || SEED_REPORTS,
-        currentUserId: parsed.currentUserId ?? 'user-mika',
-        savedByUser: parsed.savedByUser || { 'user-mika': ['iced-caramel-macchiato', 'garlic-tapsilog-skillet'] },
-        viewedByUser: parsed.viewedByUser || { 'user-mika': ['iced-caramel-macchiato', 'brown-sugar-boba'] },
-        completedByUser: parsed.completedByUser || {
-          'user-mika': [
-            { recipeId: 'iced-caramel-macchiato', via3D: true, completedAt: '2026-11-20T12:00:00Z' },
-          ],
-        },
+        currentUserId: parsed.currentUserId ?? null,
+        savedByUser: parsed.savedByUser || {},
+        viewedByUser: parsed.viewedByUser || {},
+        completedByUser: parsed.completedByUser || {},
         userRatings: parsed.userRatings || {},
       };
     }
@@ -39,14 +36,10 @@ function loadInitialState() {
     recipes: SEED_RECIPES,
     comments: SEED_COMMENTS,
     reports: SEED_REPORTS,
-    currentUserId: 'user-mika',
-    savedByUser: { 'user-mika': ['iced-caramel-macchiato', 'garlic-tapsilog-skillet'] },
-    viewedByUser: { 'user-mika': ['iced-caramel-macchiato', 'brown-sugar-boba'] },
-    completedByUser: {
-      'user-mika': [
-        { recipeId: 'iced-caramel-macchiato', via3D: true, completedAt: '2026-11-20T12:00:00Z' },
-      ],
-    },
+    currentUserId: null,
+    savedByUser: {},
+    viewedByUser: {},
+    completedByUser: {},
     userRatings: {},
   };
 }
@@ -71,18 +64,87 @@ export function AppProvider({ children }) {
     }, 3500);
   };
 
+  // Sync Supabase Auth session when configured
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    const syncSupabaseUser = (sbUser) => {
+      if (!sbUser) {
+        setState((prev) => ({ ...prev, currentUserId: null }));
+        return;
+      }
+      const meta = sbUser.user_metadata || {};
+      const mappedUser = {
+        id: sbUser.id,
+        username: meta.username || sbUser.email?.split('@')[0] || 'creator',
+        displayName: meta.displayName || sbUser.email?.split('@')[0] || 'Luhmea Chef',
+        email: sbUser.email,
+        role: sbUser.email === 'kareumdevsupport@gmail.com' ? 'admin' : 'creator',
+        avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+        bio: meta.bio || 'Home cook exploring Luhmea.',
+        specialties: meta.specialties || ['Beginner cook'],
+        followers: [],
+        following: ['user-luhmea-official'],
+        featuredRecipeId: null,
+      };
+      setState((prev) => {
+        const exists = prev.users.some((u) => u.id === mappedUser.id);
+        return {
+          ...prev,
+          users: exists ? prev.users : [...prev.users, mappedUser],
+          currentUserId: mappedUser.id,
+        };
+      });
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session?.user) {
+        syncSupabaseUser(data.session.user);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncSupabaseUser(session?.user || null);
+    });
+
+    return () => {
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
   const currentUser = useMemo(
     () => state.users.find((u) => u.id === state.currentUserId) || null,
     [state.users, state.currentUserId]
   );
 
-  // Auth Actions
-  const signIn = (userIdOrEmail) => {
+  // Real Auth Actions
+  const signIn = async (email, password) => {
+    if (!email?.trim() || !password) {
+      showToast('Please enter your email and password.', 'error');
+      return false;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) {
+        showToast(error.message, 'error');
+        return false;
+      }
+      if (data?.user) {
+        setAuthModalOpen(false);
+        showToast(`Welcome back, ${data.user.user_metadata?.displayName || data.user.email}!`);
+        return true;
+      }
+    }
+
     const found = state.users.find(
-      (u) => u.id === userIdOrEmail || u.email.toLowerCase() === String(userIdOrEmail).toLowerCase()
+      (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
     );
     if (!found) {
-      showToast('Account not found. Try registering or choosing a demo profile.', 'error');
+      showToast('Invalid email or password. Please create an account if you are new.', 'error');
       return false;
     }
     if (found.isSuspended) {
@@ -95,17 +157,45 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const registerUser = ({ displayName, username, email, bio, specialties }) => {
+  const registerUser = async ({ displayName, username, email, password, bio, specialties }) => {
     const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if (!cleanUsername || !displayName.trim() || !email.trim()) {
-      showToast('Please fill in display name, username, and email.', 'error');
+    if (!cleanUsername || !displayName.trim() || !email.trim() || !password || password.length < 6) {
+      showToast('Fill in all fields (password must be at least 6 characters).', 'error');
       return false;
     }
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+          data: {
+            displayName: displayName.trim(),
+            username: cleanUsername,
+            bio: bio?.trim() || 'Home cook exploring Luhmea.',
+            specialties: specialties?.length ? specialties : ['Beginner cook'],
+          },
+        },
+      });
+      if (error) {
+        showToast(error.message, 'error');
+        return false;
+      }
+      setAuthModalOpen(false);
+      if (data?.session) {
+        showToast(`Account created! Welcome to Luhmea, ${displayName.trim()}.`);
+      } else {
+        showToast('Confirmation email sent! Check your inbox to verify your account.', 'info');
+      }
+      return true;
+    }
+
     const exists = state.users.some(
       (u) => u.username.toLowerCase() === cleanUsername || u.email.toLowerCase() === email.trim().toLowerCase()
     );
     if (exists) {
-      showToast('Username or email is already taken.', 'error');
+      showToast('Username or email is already registered.', 'error');
       return false;
     }
     const newUser = {
@@ -113,7 +203,8 @@ export function AppProvider({ children }) {
       username: cleanUsername,
       displayName: displayName.trim(),
       email: email.trim(),
-      role: 'creator',
+      password,
+      role: email.trim().toLowerCase() === 'kareumdevsupport@gmail.com' ? 'admin' : 'creator',
       avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
       bio: bio?.trim() || 'Home cook exploring Luhmea.',
       specialties: specialties?.length ? specialties : ['Beginner cook'],
@@ -131,7 +222,10 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const signOut = () => {
+  const signOut = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
     setState((prev) => ({ ...prev, currentUserId: null }));
     showToast('Signed out of Luhmea.', 'info');
   };
@@ -145,7 +239,7 @@ export function AppProvider({ children }) {
     showToast('Profile updated.');
   };
 
-  // Category Management (Extensible by users/admins)
+  // Category Management
   const addCategory = ({ name, group, description }) => {
     if (!name.trim()) return null;
     const slug = name
@@ -371,7 +465,6 @@ export function AppProvider({ children }) {
     showToast('Report submitted for moderator review.', 'info');
   };
 
-  // Admin Moderation Actions
   const resolveReport = (reportId, status = 'resolved') => {
     setState((prev) => ({
       ...prev,
@@ -402,7 +495,6 @@ export function AppProvider({ children }) {
     }));
   };
 
-  // Gamification computed achievements for currentUser
   const userProgress = useMemo(() => {
     if (!currentUser) {
       return { saved: [], viewed: [], completed: [], published: [], unlockedAchievements: [] };

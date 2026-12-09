@@ -77,7 +77,7 @@ export default function RecipeExplorerPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="mt-7 rounded-3xl border border-espresso/10 bg-white p-5 shadow-soft">
+      <div className="mt-7 rounded-3xl border border-white/60 bg-white/65 p-5 shadow-soft backdrop-blur-xl">
         <div className="grid gap-4 md:grid-cols-12">
           <div className="relative md:col-span-4">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee" />

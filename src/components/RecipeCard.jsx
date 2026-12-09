@@ -10,7 +10,7 @@ export default function RecipeCard({ recipe }) {
   const isSaved = currentUser ? (savedByUser[currentUser.id] || []).includes(recipe.id) : false;
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-3xl border border-espresso/10 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-card">
+    <div className="group flex flex-col overflow-hidden rounded-3xl border border-white/60 bg-white/65 shadow-soft backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 hover:shadow-card">
       <div className="relative aspect-[4/3] overflow-hidden bg-cream-dark">
         <Link to={`/recipe/${recipe.id}`}>
           <img

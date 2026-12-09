@@ -27,6 +27,7 @@ const INITIAL_SIM_STATE = {
   isStirring: false,
   heatLevel: 0,
   panItems: [],
+  addedItems: [],
   cookedState: 'raw',
 };
 
@@ -51,6 +52,7 @@ export default function SimulatorPage() {
   const [feedback, setFeedback] = useState(null);
   const [isCompleted, setIsCompleted] = useState(false);
   const [simplifiedMode, setSimplifiedMode] = useState(false);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
 
   const resetSimulation = () => {
     setCurrentStepIdx(0);
@@ -80,24 +82,37 @@ export default function SimulatorPage() {
 
   const applyStepVisuals = (step, ingObj) => {
     const ve = step.visualEffect || {};
-    const isPour = step.requiredAction === 'pour';
+    const isPour = step.requiredAction === 'pour' || ingObj?.type === 'liquid';
     const isStir = step.requiredAction === 'stir';
 
-    setSimState((prev) => ({
-      ...prev,
-      liquidLevel: ve.liquidLevel !== undefined ? ve.liquidLevel : prev.liquidLevel,
-      liquidColor: ve.liquidColor || prev.liquidColor,
-      hasIce: ve.addIce ? true : prev.hasIce,
-      hasBoba: ve.addBoba ? true : prev.hasBoba,
-      foamTop: ve.foamTop ? true : prev.foamTop,
-      garnish: ve.garnish || prev.garnish,
-      heatLevel: ve.heatLevel !== undefined ? ve.heatLevel : prev.heatLevel,
-      panItems: ve.panItems ? Array.from(new Set([...prev.panItems, ...ve.panItems])) : prev.panItems,
-      cookedState: ve.cookedState || prev.cookedState,
-      isPouring: isPour,
-      pourColor: ingObj?.color || ve.liquidColor || prev.pourColor,
-      isStirring: isStir || Boolean(ve.stirAnimation),
-    }));
+    setSimState((prev) => {
+      const nextAdded = ingObj ? [...prev.addedItems, ingObj] : prev.addedItems;
+      const fallbackLevel =
+        config.station === 'beverage' && isPour && ve.liquidLevel === undefined
+          ? Math.min(0.88, prev.liquidLevel + 0.25)
+          : prev.liquidLevel;
+
+      return {
+        ...prev,
+        liquidLevel: ve.liquidLevel !== undefined ? ve.liquidLevel : fallbackLevel,
+        liquidColor: ve.liquidColor || (isPour && ingObj?.color ? ingObj.color : prev.liquidColor),
+        hasIce: ve.addIce || ingObj?.type === 'ice' ? true : prev.hasIce,
+        hasBoba: ve.addBoba || ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
+        foamTop: ve.foamTop ? true : prev.foamTop,
+        garnish: ve.garnish || prev.garnish,
+        heatLevel: ve.heatLevel !== undefined ? ve.heatLevel : prev.heatLevel,
+        panItems: ve.panItems
+          ? Array.from(new Set([...prev.panItems, ...ve.panItems]))
+          : ingObj
+          ? Array.from(new Set([...prev.panItems, ingObj.id]))
+          : prev.panItems,
+        addedItems: nextAdded,
+        cookedState: ve.cookedState || prev.cookedState,
+        isPouring: isPour,
+        pourColor: ingObj?.color || ve.liquidColor || prev.pourColor,
+        isStirring: isStir || Boolean(ve.stirAnimation),
+      };
+    });
 
     setTimeout(() => {
       setSimState((prev) => ({ ...prev, isPouring: false, isStirring: false }));
@@ -118,7 +133,7 @@ export default function SimulatorPage() {
     if (!ingMatch || !utMatch) {
       setFeedback({
         type: 'error',
-        message: `Not quite! For Step ${currentStep.stepNumber}, select "${reqIngName}" and use "${reqUtName}".`,
+        message: `Not quite! For Step ${currentStep.stepNumber}, use "${reqIngName}" with "${reqUtName}".`,
       });
       return;
     }
@@ -128,7 +143,7 @@ export default function SimulatorPage() {
 
     setFeedback({
       type: 'success',
-      message: `Great job! Step ${currentStep.stepNumber} completed.`,
+      message: `Added ${ingObj?.name || 'ingredient'}! Step ${currentStep.stepNumber} completed.`,
     });
 
     if (currentStepIdx + 1 >= steps.length) {
@@ -143,11 +158,17 @@ export default function SimulatorPage() {
 
   const handleDropOnCanvas = (e) => {
     e.preventDefault();
+    setIsDraggingOver(false);
     const droppedIng = e.dataTransfer.getData('text/ingredient');
     const droppedUt = e.dataTransfer.getData('text/utensil');
 
     const ingToUse = droppedIng || selectedIngredient;
-    const utToUse = droppedUt || selectedUtensil || currentStep?.requiredUtensilId;
+    // If user drags an ingredient directly onto the glass/pan/plate without selecting a utensil,
+    // use the selected utensil or auto-pick the current step's utensil if the ingredient matches.
+    const utToUse =
+      droppedUt ||
+      selectedUtensil ||
+      (ingToUse === currentStep?.requiredIngredientId ? currentStep?.requiredUtensilId : config.availableUtensils[0]?.id);
 
     if (droppedIng) setSelectedIngredient(droppedIng);
     if (droppedUt) setSelectedUtensil(droppedUt);
@@ -157,7 +178,7 @@ export default function SimulatorPage() {
     } else {
       setFeedback({
         type: 'error',
-        message: 'Select or drag both an ingredient and a utensil onto the station.',
+        message: 'Drag an ingredient onto the glass, pan, or plate to add it.',
       });
     }
   };
@@ -165,7 +186,7 @@ export default function SimulatorPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-espresso/10 bg-white px-5 py-4 shadow-soft">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/60 bg-white/65 px-5 py-4 shadow-soft backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-espresso text-caramel-light">
             <Box className="h-5 w-5" />
@@ -182,7 +203,7 @@ export default function SimulatorPage() {
           <select
             value={activeRecipe.id}
             onChange={(e) => navigate(`/simulator/${e.target.value}`)}
-            className="rounded-full border border-espresso/15 bg-cream px-4 py-2 text-xs font-semibold text-espresso outline-none"
+            className="rounded-full border border-espresso/15 bg-white/80 px-4 py-2 text-xs font-semibold text-espresso outline-none"
           >
             {simRecipes.map((r) => (
               <option key={r.id} value={r.id}>
@@ -193,14 +214,14 @@ export default function SimulatorPage() {
 
           <button
             onClick={() => setSimplifiedMode(!simplifiedMode)}
-            className="rounded-full border border-espresso/15 bg-white px-4 py-2 text-xs font-semibold text-espresso hover:bg-cream"
+            className="rounded-full border border-espresso/15 bg-white/80 px-4 py-2 text-xs font-semibold text-espresso hover:bg-white"
           >
             {simplifiedMode ? 'Switch to 3D View' : 'Simplified Mode'}
           </button>
 
           <button
             onClick={resetSimulation}
-            className="inline-flex items-center gap-1.5 rounded-full bg-cream-dark px-4 py-2 text-xs font-semibold text-espresso hover:bg-caramel/20"
+            className="inline-flex items-center gap-1.5 rounded-full bg-cream-dark/80 px-4 py-2 text-xs font-semibold text-espresso hover:bg-caramel/20"
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset
           </button>
@@ -212,9 +233,15 @@ export default function SimulatorPage() {
         {/* Left: 3D Viewport */}
         <div className="lg:col-span-8">
           <div
-            onDragOver={(e) => e.preventDefault()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingOver(true);
+            }}
+            onDragLeave={() => setIsDraggingOver(false)}
             onDrop={handleDropOnCanvas}
-            className="relative h-[430px] overflow-hidden rounded-[2rem] border border-espresso/15 bg-[#F3ECE0] shadow-card sm:h-[520px]"
+            className={`relative h-[430px] overflow-hidden rounded-[2rem] border-2 bg-[#F3ECE0] shadow-card transition sm:h-[520px] ${
+              isDraggingOver ? 'border-caramel ring-4 ring-caramel/25' : 'border-white/60'
+            }`}
           >
             {simplifiedMode ? (
               <div className="flex h-full flex-col items-center justify-center p-8 text-center">
@@ -226,7 +253,7 @@ export default function SimulatorPage() {
                   Optimized for low-power devices. Follow the guided steps on the right and click
                   &ldquo;Apply Selected Action&rdquo; to progress through the recipe.
                 </p>
-                <div className="mt-6 flex items-center gap-3 rounded-2xl bg-white px-5 py-3 shadow-sm">
+                <div className="mt-6 flex items-center gap-3 rounded-2xl bg-white/80 px-5 py-3 shadow-sm backdrop-blur-md">
                   <span className="text-xs font-semibold text-coffee">Progress:</span>
                   <span className="font-display text-lg font-bold text-espresso">
                     {isCompleted ? steps.length : currentStepIdx} / {steps.length} steps
@@ -243,28 +270,29 @@ export default function SimulatorPage() {
               >
                 <Kitchen3DCanvas
                   station={config.station}
+                  container={config.container}
                   simState={simState}
                   onContainerClick={() => {
                     if (selectedIngredient && selectedUtensil) {
                       attemptAction(selectedIngredient, selectedUtensil);
+                    } else if (selectedIngredient && currentStep?.requiredIngredientId === selectedIngredient) {
+                      attemptAction(selectedIngredient, currentStep.requiredUtensilId);
                     }
                   }}
                 />
               </Suspense>
             )}
 
-            {/* Overlay Controls Hint */}
-            <div className="pointer-events-none absolute left-4 top-4 rounded-full bg-white/85 px-3.5 py-1.5 text-[11px] font-semibold text-espresso backdrop-blur-sm">
-              Drag & drop ingredients here • Orbit & zoom with mouse/touch
+            <div className="pointer-events-none absolute left-4 top-4 rounded-full border border-white/60 bg-white/75 px-3.5 py-1.5 text-[11px] font-semibold text-espresso backdrop-blur-md">
+              Drag & drop ingredients onto the {config.station === 'cooking' ? 'pan or plate' : 'glass'} • Orbit & zoom
             </div>
 
-            {/* Feedback Banner */}
             {feedback && (
               <div
-                className={`absolute bottom-4 left-4 right-4 flex items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-semibold shadow-card backdrop-blur-md ${
+                className={`absolute bottom-4 left-4 right-4 flex items-center gap-2.5 rounded-2xl px-4 py-3 text-xs font-semibold shadow-card backdrop-blur-xl ${
                   feedback.type === 'error'
-                    ? 'border border-amber-300 bg-amber-50/95 text-amber-950'
-                    : 'border border-sage-dark/30 bg-white/95 text-espresso'
+                    ? 'border border-amber-300 bg-amber-50/90 text-amber-950'
+                    : 'border border-white/60 bg-white/85 text-espresso'
                 }`}
               >
                 {feedback.type === 'error' ? (
@@ -279,8 +307,7 @@ export default function SimulatorPage() {
 
           {/* Ingredient & Utensil Tray */}
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            {/* Ingredients */}
-            <div className="rounded-3xl border border-espresso/10 bg-white p-4 shadow-soft">
+            <div className="rounded-3xl border border-white/60 bg-white/65 p-4 shadow-soft backdrop-blur-xl">
               <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-coffee">
                 <Hand className="h-3.5 w-3.5 text-caramel-dark" /> 1. Select or Drag Ingredient
               </p>
@@ -299,7 +326,7 @@ export default function SimulatorPage() {
                       className={`flex items-center gap-2 rounded-2xl border px-3 py-2 text-xs font-semibold transition ${
                         active
                           ? 'border-espresso bg-espresso text-cream shadow-sm'
-                          : 'border-espresso/15 bg-cream-light text-espresso hover:border-caramel'
+                          : 'border-white/70 bg-white/70 text-espresso hover:border-caramel'
                       }`}
                     >
                       <span
@@ -314,8 +341,7 @@ export default function SimulatorPage() {
               </div>
             </div>
 
-            {/* Utensils */}
-            <div className="rounded-3xl border border-espresso/10 bg-white p-4 shadow-soft">
+            <div className="rounded-3xl border border-white/60 bg-white/65 p-4 shadow-soft backdrop-blur-xl">
               <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-coffee">
                 <Utensils className="h-3.5 w-3.5 text-caramel-dark" /> 2. Choose Utensil & Apply
               </p>
@@ -334,7 +360,7 @@ export default function SimulatorPage() {
                       className={`rounded-2xl border px-3.5 py-2 text-xs font-semibold transition ${
                         active
                           ? 'border-caramel bg-caramel text-white shadow-sm'
-                          : 'border-espresso/15 bg-cream-light text-espresso hover:border-caramel'
+                          : 'border-white/70 bg-white/70 text-espresso hover:border-caramel'
                       }`}
                     >
                       {ut.name}
@@ -356,12 +382,12 @@ export default function SimulatorPage() {
 
         {/* Right: Guided Learning Panel */}
         <div className="space-y-5 lg:col-span-4">
-          <div className="rounded-3xl border border-espresso/10 bg-white p-6 shadow-soft">
+          <div className="rounded-3xl border border-white/60 bg-white/65 p-6 shadow-soft backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-caramel-dark">
                 Guided Step
               </span>
-              <span className="rounded-full bg-cream px-3 py-1 text-xs font-bold text-espresso">
+              <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-bold text-espresso">
                 {isCompleted ? steps.length : currentStepIdx + 1} / {steps.length}
               </span>
             </div>
@@ -382,13 +408,13 @@ export default function SimulatorPage() {
             </div>
 
             {isCompleted ? (
-              <div className="mt-6 rounded-2xl bg-sage/20 p-5 text-center">
+              <div className="mt-6 rounded-2xl bg-sage/25 p-5 text-center backdrop-blur-md">
                 <Sparkles className="mx-auto h-10 w-10 text-sage-dark" />
                 <h2 className="mt-2 font-display text-2xl font-bold text-espresso">
                   Masterfully Made!
                 </h2>
                 <p className="mt-1 text-xs text-coffee">
-                  You completed all steps for {activeRecipe.title}. Your progress has been recorded in My Kitchen.
+                  You completed all steps for {activeRecipe.title}.
                 </p>
                 <div className="mt-4 flex flex-col gap-2">
                   <button
@@ -399,7 +425,7 @@ export default function SimulatorPage() {
                   </button>
                   <Link
                     to="/my-kitchen"
-                    className="rounded-full border border-espresso/20 bg-white py-2.5 text-xs font-semibold text-espresso"
+                    className="rounded-full border border-espresso/20 bg-white/80 py-2.5 text-xs font-semibold text-espresso"
                   >
                     View My Achievements
                   </Link>
@@ -412,7 +438,7 @@ export default function SimulatorPage() {
                     Step {currentStep.stepNumber}: {currentStep.instruction}
                   </h2>
 
-                  <div className="space-y-2 rounded-2xl bg-cream-light p-4 text-xs">
+                  <div className="space-y-2 rounded-2xl bg-white/60 p-4 text-xs">
                     <div className="flex justify-between">
                       <span className="text-coffee">Ingredient:</span>
                       <span className="font-bold text-espresso">
@@ -432,7 +458,7 @@ export default function SimulatorPage() {
                   </div>
 
                   {currentStep.tip && (
-                    <div className="flex items-start gap-2.5 rounded-2xl bg-caramel/10 p-3.5 text-xs text-espresso">
+                    <div className="flex items-start gap-2.5 rounded-2xl bg-caramel/15 p-3.5 text-xs text-espresso">
                       <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-caramel-dark" />
                       <p>{currentStep.tip}</p>
                     </div>
@@ -441,7 +467,6 @@ export default function SimulatorPage() {
               )
             )}
 
-            {/* Checklist of steps */}
             <div className="mt-6 space-y-2 border-t border-espresso/10 pt-4">
               {steps.map((s, idx) => {
                 const done = isCompleted || idx < currentStepIdx;
@@ -450,7 +475,7 @@ export default function SimulatorPage() {
                   <div
                     key={s.stepNumber}
                     className={`flex items-start gap-2.5 rounded-xl p-2 text-xs ${
-                      active ? 'bg-cream font-semibold text-espresso' : done ? 'text-sage-dark' : 'text-coffee/60'
+                      active ? 'bg-white/75 font-semibold text-espresso' : done ? 'text-sage-dark' : 'text-coffee/60'
                     }`}
                   >
                     <span
