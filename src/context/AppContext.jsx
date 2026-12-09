@@ -1,0 +1,485 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { INITIAL_CATEGORIES, ACHIEVEMENTS_CATALOG } from '../data/categories';
+import { SEED_USERS } from '../data/seedUsers';
+import { SEED_RECIPES, SEED_COMMENTS, SEED_REPORTS } from '../data/seedRecipes';
+
+const STORAGE_KEY = 'luhmea_platform_state_v1';
+
+const AppContext = createContext(null);
+
+function loadInitialState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        categories: parsed.categories || INITIAL_CATEGORIES,
+        users: parsed.users || SEED_USERS,
+        recipes: parsed.recipes || SEED_RECIPES,
+        comments: parsed.comments || SEED_COMMENTS,
+        reports: parsed.reports || SEED_REPORTS,
+        currentUserId: parsed.currentUserId ?? 'user-mika',
+        savedByUser: parsed.savedByUser || { 'user-mika': ['iced-caramel-macchiato', 'garlic-tapsilog-skillet'] },
+        viewedByUser: parsed.viewedByUser || { 'user-mika': ['iced-caramel-macchiato', 'brown-sugar-boba'] },
+        completedByUser: parsed.completedByUser || {
+          'user-mika': [
+            { recipeId: 'iced-caramel-macchiato', via3D: true, completedAt: '2026-11-20T12:00:00Z' },
+          ],
+        },
+        userRatings: parsed.userRatings || {},
+      };
+    }
+  } catch {
+    // Fallback to seed data
+  }
+
+  return {
+    categories: INITIAL_CATEGORIES,
+    users: SEED_USERS,
+    recipes: SEED_RECIPES,
+    comments: SEED_COMMENTS,
+    reports: SEED_REPORTS,
+    currentUserId: 'user-mika',
+    savedByUser: { 'user-mika': ['iced-caramel-macchiato', 'garlic-tapsilog-skillet'] },
+    viewedByUser: { 'user-mika': ['iced-caramel-macchiato', 'brown-sugar-boba'] },
+    completedByUser: {
+      'user-mika': [
+        { recipeId: 'iced-caramel-macchiato', via3D: true, completedAt: '2026-11-20T12:00:00Z' },
+      ],
+    },
+    userRatings: {},
+  };
+}
+
+export function AppProvider({ children }) {
+  const [state, setState] = useState(loadInitialState);
+  const [toast, setToast] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [state]);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ id: Date.now(), message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev && Date.now() - prev.id >= 3300 ? null : prev));
+    }, 3500);
+  };
+
+  const currentUser = useMemo(
+    () => state.users.find((u) => u.id === state.currentUserId) || null,
+    [state.users, state.currentUserId]
+  );
+
+  // Auth Actions
+  const signIn = (userIdOrEmail) => {
+    const found = state.users.find(
+      (u) => u.id === userIdOrEmail || u.email.toLowerCase() === String(userIdOrEmail).toLowerCase()
+    );
+    if (!found) {
+      showToast('Account not found. Try registering or choosing a demo profile.', 'error');
+      return false;
+    }
+    if (found.isSuspended) {
+      showToast('This account has been suspended by an administrator.', 'error');
+      return false;
+    }
+    setState((prev) => ({ ...prev, currentUserId: found.id }));
+    setAuthModalOpen(false);
+    showToast(`Welcome back, ${found.displayName}!`);
+    return true;
+  };
+
+  const registerUser = ({ displayName, username, email, bio, specialties }) => {
+    const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (!cleanUsername || !displayName.trim() || !email.trim()) {
+      showToast('Please fill in display name, username, and email.', 'error');
+      return false;
+    }
+    const exists = state.users.some(
+      (u) => u.username.toLowerCase() === cleanUsername || u.email.toLowerCase() === email.trim().toLowerCase()
+    );
+    if (exists) {
+      showToast('Username or email is already taken.', 'error');
+      return false;
+    }
+    const newUser = {
+      id: `user-${Date.now()}`,
+      username: cleanUsername,
+      displayName: displayName.trim(),
+      email: email.trim(),
+      role: 'creator',
+      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+      bio: bio?.trim() || 'Home cook exploring Luhmea.',
+      specialties: specialties?.length ? specialties : ['Beginner cook'],
+      followers: [],
+      following: ['user-luhmea-official'],
+      featuredRecipeId: null,
+    };
+    setState((prev) => ({
+      ...prev,
+      users: [...prev.users, newUser],
+      currentUserId: newUser.id,
+    }));
+    setAuthModalOpen(false);
+    showToast(`Account created! Welcome to Luhmea, ${newUser.displayName}.`);
+    return true;
+  };
+
+  const signOut = () => {
+    setState((prev) => ({ ...prev, currentUserId: null }));
+    showToast('Signed out of Luhmea.', 'info');
+  };
+
+  const updateProfile = (updates) => {
+    if (!currentUser) return;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, ...updates } : u)),
+    }));
+    showToast('Profile updated.');
+  };
+
+  // Category Management (Extensible by users/admins)
+  const addCategory = ({ name, group, description }) => {
+    if (!name.trim()) return null;
+    const slug = name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    if (state.categories.some((c) => c.id === slug)) {
+      showToast('Category already exists.', 'error');
+      return null;
+    }
+    const newCat = {
+      id: slug,
+      name: name.trim(),
+      group: group === 'beverage' ? 'beverage' : 'food',
+      icon: group === 'beverage' ? 'CupSoda' : 'ChefHat',
+      description: description?.trim() || 'Community-added culinary category.',
+    };
+    setState((prev) => ({ ...prev, categories: [...prev.categories, newCat] }));
+    showToast(`Added "${newCat.name}" category.`);
+    return newCat;
+  };
+
+  // Recipe CRUD
+  const publishRecipe = (recipeInput) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      showToast('Please sign in to publish a recipe.', 'error');
+      return null;
+    }
+    const newRecipe = {
+      ...recipeInput,
+      id: `recipe-${Date.now()}`,
+      authorId: currentUser.id,
+      isOfficial: false,
+      isFeatured: false,
+      rating: 5.0,
+      ratingCount: 1,
+      likes: [],
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      recipes: [newRecipe, ...prev.recipes],
+    }));
+    showToast('Recipe published to Community Kitchen!');
+    return newRecipe;
+  };
+
+  const updateRecipe = (recipeId, updates) => {
+    setState((prev) => ({
+      ...prev,
+      recipes: prev.recipes.map((r) => (r.id === recipeId ? { ...r, ...updates } : r)),
+    }));
+    showToast('Recipe updated.');
+  };
+
+  const deleteRecipe = (recipeId) => {
+    setState((prev) => ({
+      ...prev,
+      recipes: prev.recipes.filter((r) => r.id !== recipeId),
+    }));
+    showToast('Recipe deleted.', 'info');
+  };
+
+  // Interactions
+  const toggleLike = (recipeId) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      recipes: prev.recipes.map((r) => {
+        if (r.id !== recipeId) return r;
+        const hasLiked = r.likes.includes(currentUser.id);
+        return {
+          ...r,
+          likes: hasLiked ? r.likes.filter((id) => id !== currentUser.id) : [...r.likes, currentUser.id],
+        };
+      }),
+    }));
+  };
+
+  const toggleSave = (recipeId) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setState((prev) => {
+      const currentSaved = prev.savedByUser[currentUser.id] || [];
+      const exists = currentSaved.includes(recipeId);
+      const nextSaved = exists ? currentSaved.filter((id) => id !== recipeId) : [recipeId, ...currentSaved];
+      showToast(exists ? 'Removed from Saved Recipes.' : 'Saved to My Kitchen!');
+      return {
+        ...prev,
+        savedByUser: { ...prev.savedByUser, [currentUser.id]: nextSaved },
+      };
+    });
+  };
+
+  const toggleFollow = (targetUserId) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (targetUserId === currentUser.id) return;
+    setState((prev) => {
+      const isFollowing = currentUser.following.includes(targetUserId);
+      return {
+        ...prev,
+        users: prev.users.map((u) => {
+          if (u.id === currentUser.id) {
+            return {
+              ...u,
+              following: isFollowing
+                ? u.following.filter((id) => id !== targetUserId)
+                : [...u.following, targetUserId],
+            };
+          }
+          if (u.id === targetUserId) {
+            return {
+              ...u,
+              followers: isFollowing
+                ? u.followers.filter((id) => id !== currentUser.id)
+                : [...u.followers, currentUser.id],
+            };
+          }
+          return u;
+        }),
+      };
+    });
+  };
+
+  const addComment = (recipeId, body) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!body.trim()) return;
+    const newComment = {
+      id: `comment-${Date.now()}`,
+      recipeId,
+      userId: currentUser.id,
+      body: body.trim(),
+      createdAt: new Date().toISOString(),
+      isHidden: false,
+    };
+    setState((prev) => ({ ...prev, comments: [newComment, ...prev.comments] }));
+    showToast('Comment posted!');
+  };
+
+  const rateRecipe = (recipeId, stars) => {
+    if (!currentUser) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const key = `${currentUser.id}:${recipeId}`;
+    setState((prev) => {
+      const alreadyRated = prev.userRatings[key];
+      return {
+        ...prev,
+        userRatings: { ...prev.userRatings, [key]: stars },
+        recipes: prev.recipes.map((r) => {
+          if (r.id !== recipeId) return r;
+          const total = r.rating * r.ratingCount;
+          if (alreadyRated) {
+            const nextAvg = (total - alreadyRated + stars) / r.ratingCount;
+            return { ...r, rating: Number(nextAvg.toFixed(1)) };
+          }
+          const nextCount = r.ratingCount + 1;
+          const nextAvg = (total + stars) / nextCount;
+          return { ...r, rating: Number(nextAvg.toFixed(1)), ratingCount: nextCount };
+        }),
+      };
+    });
+    showToast(`Rated ${stars} stars!`);
+  };
+
+  const markRecipeViewed = (recipeId) => {
+    if (!currentUser) return;
+    setState((prev) => {
+      const existing = prev.viewedByUser[currentUser.id] || [];
+      const next = [recipeId, ...existing.filter((id) => id !== recipeId)].slice(0, 12);
+      return {
+        ...prev,
+        viewedByUser: { ...prev.viewedByUser, [currentUser.id]: next },
+      };
+    });
+  };
+
+  const markRecipeCompleted = (recipeId, via3D = false) => {
+    if (!currentUser) {
+      showToast('Simulation completed! Sign in to save achievements to My Kitchen.');
+      return;
+    }
+    setState((prev) => {
+      const list = prev.completedByUser[currentUser.id] || [];
+      const entry = { recipeId, via3D, completedAt: new Date().toISOString() };
+      return {
+        ...prev,
+        completedByUser: {
+          ...prev.completedByUser,
+          [currentUser.id]: [entry, ...list],
+        },
+      };
+    });
+    showToast(via3D ? '3D Simulation completed! Progress saved.' : 'Recipe marked as completed!');
+  };
+
+  const submitReport = ({ targetType, targetId, reason, details }) => {
+    const newReport = {
+      id: `report-${Date.now()}`,
+      reporterId: currentUser?.id || 'guest',
+      targetType,
+      targetId,
+      reason,
+      details: details || '',
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({ ...prev, reports: [newReport, ...prev.reports] }));
+    showToast('Report submitted for moderator review.', 'info');
+  };
+
+  // Admin Moderation Actions
+  const resolveReport = (reportId, status = 'resolved') => {
+    setState((prev) => ({
+      ...prev,
+      reports: prev.reports.map((rep) => (rep.id === reportId ? { ...rep, status } : rep)),
+    }));
+    showToast(`Report marked as ${status}.`);
+  };
+
+  const toggleHideComment = (commentId) => {
+    setState((prev) => ({
+      ...prev,
+      comments: prev.comments.map((c) => (c.id === commentId ? { ...c, isHidden: !c.isHidden } : c)),
+    }));
+  };
+
+  const toggleFeaturedRecipe = (recipeId) => {
+    setState((prev) => ({
+      ...prev,
+      recipes: prev.recipes.map((r) => (r.id === recipeId ? { ...r, isFeatured: !r.isFeatured } : r)),
+    }));
+  };
+
+  const toggleSuspendUser = (userId) => {
+    if (userId === currentUser?.id) return;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === userId ? { ...u, isSuspended: !u.isSuspended } : u)),
+    }));
+  };
+
+  // Gamification computed achievements for currentUser
+  const userProgress = useMemo(() => {
+    if (!currentUser) {
+      return { saved: [], viewed: [], completed: [], published: [], unlockedAchievements: [] };
+    }
+    const saved = state.savedByUser[currentUser.id] || [];
+    const viewed = state.viewedByUser[currentUser.id] || [];
+    const completed = state.completedByUser[currentUser.id] || [];
+    const published = state.recipes.filter((r) => r.authorId === currentUser.id);
+
+    const beverageSims = completed.filter((c) => {
+      const r = state.recipes.find((rec) => rec.id === c.recipeId);
+      const cat = state.categories.find((catItem) => catItem.id === r?.categoryId);
+      return c.via3D && cat?.group === 'beverage';
+    }).length;
+
+    const foodSims = completed.filter((c) => {
+      const r = state.recipes.find((rec) => rec.id === c.recipeId);
+      const cat = state.categories.find((catItem) => catItem.id === r?.categoryId);
+      return c.via3D && cat?.group === 'food';
+    }).length;
+
+    const dessertCompleted = completed.some((c) => {
+      const r = state.recipes.find((rec) => rec.id === c.recipeId);
+      return ['desserts', 'cakes-pastries', 'no-bake-recipes'].includes(r?.categoryId);
+    });
+
+    const unlockedAchievements = ACHIEVEMENTS_CATALOG.filter((ach) => {
+      if (ach.type === 'beverage_sim') return beverageSims >= ach.threshold;
+      if (ach.type === 'food_sim') return foodSims >= ach.threshold;
+      if (ach.type === 'dessert') return dessertCompleted || saved.some((id) => {
+        const r = state.recipes.find((rec) => rec.id === id);
+        return ['desserts', 'cakes-pastries', 'no-bake-recipes'].includes(r?.categoryId);
+      });
+      if (ach.type === 'total_completed') return completed.length >= ach.threshold;
+      if (ach.type === 'published') return published.length >= ach.threshold;
+      if (ach.type === 'saved') return saved.length >= ach.threshold;
+      return false;
+    });
+
+    return { saved, viewed, completed, published, unlockedAchievements };
+  }, [currentUser, state]);
+
+  const value = {
+    ...state,
+    currentUser,
+    userProgress,
+    toast,
+    authModalOpen,
+    setAuthModalOpen,
+    showToast,
+    signIn,
+    registerUser,
+    signOut,
+    updateProfile,
+    addCategory,
+    publishRecipe,
+    updateRecipe,
+    deleteRecipe,
+    toggleLike,
+    toggleSave,
+    toggleFollow,
+    addComment,
+    rateRecipe,
+    markRecipeViewed,
+    markRecipeCompleted,
+    submitReport,
+    resolveReport,
+    toggleHideComment,
+    toggleFeaturedRecipe,
+    toggleSuspendUser,
+  };
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

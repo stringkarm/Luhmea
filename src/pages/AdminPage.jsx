@@ -1,0 +1,228 @@
+import React, { useState } from 'react';
+import { ShieldCheck, Star, Trash2, Check, X, Plus, Ban } from 'lucide-react';
+import { useApp } from '../context/AppContext';
+
+export default function AdminPage() {
+  const {
+    currentUser,
+    users,
+    recipes,
+    categories,
+    reports,
+    comments,
+    resolveReport,
+    toggleHideComment,
+    toggleFeaturedRecipe,
+    deleteRecipe,
+    toggleSuspendUser,
+    addCategory,
+    setAuthModalOpen,
+  } = useApp();
+
+  const [tab, setTab] = useState('reports');
+  const [catName, setCatName] = useState('');
+  const [catGroup, setCatGroup] = useState('beverage');
+
+  if (currentUser?.role !== 'admin') {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <ShieldCheck className="mx-auto h-12 w-12 text-caramel-dark" />
+        <h1 className="mt-3 font-display text-3xl font-bold text-espresso">Administrator Access Required</h1>
+        <p className="mt-2 text-sm text-coffee">
+          Sign in with the Luhmea Test Kitchen admin account (studio@luhmea.app) to access moderation tools.
+        </p>
+        <button
+          onClick={() => setAuthModalOpen(true)}
+          className="mt-5 rounded-full bg-espresso px-6 py-2.5 text-sm font-semibold text-cream"
+        >
+          Switch Account
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-caramel-dark">Moderation & Management</span>
+          <h1 className="font-display text-3xl font-bold text-espresso">Administrator Dashboard</h1>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {['reports', 'recipes', 'categories', 'users', 'comments'].map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`rounded-full px-4 py-2 text-xs font-semibold capitalize transition ${
+                tab === t ? 'bg-espresso text-cream' : 'bg-white text-espresso hover:bg-cream-dark'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-8 rounded-3xl border border-espresso/10 bg-white p-6 shadow-soft">
+        {tab === 'reports' && (
+          <div className="space-y-3">
+            <h2 className="font-display text-xl font-bold text-espresso">Reported Content ({reports.length})</h2>
+            {reports.map((rep) => (
+              <div key={rep.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-cream-light p-4">
+                <div>
+                  <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold uppercase text-rose-700">
+                    {rep.targetType} • {rep.status}
+                  </span>
+                  <p className="mt-1 text-sm font-bold text-espresso">{rep.reason}</p>
+                  <p className="text-xs text-coffee">Target ID: {rep.targetId} {rep.details && `• ${rep.details}`}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => resolveReport(rep.id, 'resolved')}
+                    className="inline-flex items-center gap-1 rounded-full bg-sage-dark px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Check className="h-3.5 w-3.5" /> Resolve
+                  </button>
+                  <button
+                    onClick={() => resolveReport(rep.id, 'dismissed')}
+                    className="inline-flex items-center gap-1 rounded-full bg-cream-dark px-3.5 py-1.5 text-xs font-semibold text-espresso"
+                  >
+                    <X className="h-3.5 w-3.5" /> Dismiss
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'recipes' && (
+          <div className="space-y-3">
+            <h2 className="font-display text-xl font-bold text-espresso">Manage Recipes ({recipes.length})</h2>
+            {recipes.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-cream-light p-3.5">
+                <div className="flex items-center gap-3">
+                  <img src={r.coverImage} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                  <div>
+                    <p className="text-sm font-bold text-espresso">{r.title}</p>
+                    <p className="text-xs text-coffee">
+                      {r.isOfficial ? 'Official' : 'Community'} • {r.difficulty}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => toggleFeaturedRecipe(r.id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                      r.isFeatured ? 'bg-caramel text-white' : 'bg-white text-espresso'
+                    }`}
+                  >
+                    <Star className="h-3.5 w-3.5" /> {r.isFeatured ? 'Featured' : 'Feature'}
+                  </button>
+                  <button
+                    onClick={() => deleteRecipe(r.id)}
+                    className="rounded-full bg-rose-50 p-2 text-rose-600 hover:bg-rose-100"
+                    title="Remove recipe"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'categories' && (
+          <div>
+            <h2 className="font-display text-xl font-bold text-espresso">
+              Recipe Categories ({categories.length})
+            </h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (addCategory({ name: catName, group: catGroup })) setCatName('');
+              }}
+              className="mt-4 flex flex-wrap gap-2"
+            >
+              <input
+                type="text"
+                required
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="New category name..."
+                className="flex-1 rounded-2xl border border-espresso/15 bg-cream-light px-4 py-2 text-sm"
+              />
+              <select
+                value={catGroup}
+                onChange={(e) => setCatGroup(e.target.value)}
+                className="rounded-2xl border border-espresso/15 bg-cream-light px-4 py-2 text-sm"
+              >
+                <option value="beverage">Beverage</option>
+                <option value="food">Food</option>
+              </select>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1 rounded-2xl bg-espresso px-5 py-2 text-sm font-semibold text-cream"
+              >
+                <Plus className="h-4 w-4" /> Add Category
+              </button>
+            </form>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {categories.map((c) => (
+                <span key={c.id} className="rounded-full bg-cream px-3.5 py-1.5 text-xs font-semibold text-espresso">
+                  {c.name} <span className="text-coffee">({c.group})</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'users' && (
+          <div className="space-y-3">
+            <h2 className="font-display text-xl font-bold text-espresso">Users ({users.length})</h2>
+            {users.map((u) => (
+              <div key={u.id} className="flex items-center justify-between rounded-2xl bg-cream-light p-3.5">
+                <div className="flex items-center gap-3">
+                  <img src={u.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <div>
+                    <p className="text-sm font-bold text-espresso">{u.displayName}</p>
+                    <p className="text-xs text-coffee">
+                      @{u.username} • {u.role} {u.isSuspended && '• SUSPENDED'}
+                    </p>
+                  </div>
+                </div>
+                {u.id !== currentUser.id && (
+                  <button
+                    onClick={() => toggleSuspendUser(u.id)}
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-600"
+                  >
+                    <Ban className="h-3.5 w-3.5" /> {u.isSuspended ? 'Restore' : 'Suspend'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === 'comments' && (
+          <div className="space-y-3">
+            <h2 className="font-display text-xl font-bold text-espresso">Comments ({comments.length})</h2>
+            {comments.map((c) => (
+              <div key={c.id} className="flex items-center justify-between gap-4 rounded-2xl bg-cream-light p-3.5">
+                <div>
+                  <p className="text-xs font-semibold text-espresso">{c.body}</p>
+                  <p className="text-[11px] text-coffee">Recipe: {c.recipeId} • {c.isHidden ? 'Hidden' : 'Visible'}</p>
+                </div>
+                <button
+                  onClick={() => toggleHideComment(c.id)}
+                  className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-espresso"
+                >
+                  {c.isHidden ? 'Unhide' : 'Hide'}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
