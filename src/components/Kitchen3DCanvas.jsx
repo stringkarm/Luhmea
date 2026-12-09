@@ -55,7 +55,82 @@ function StirringTool({ active, isSkillet }) {
   );
 }
 
-function BeverageStation({ simState, onContainerClick }) {
+function ActiveUtensilPreview({ utensilId, isActionActive, isCooking }) {
+  const ref = useRef();
+  useFrame((state) => {
+    if (!ref.current) return;
+    if (isActionActive) {
+      const t = state.clock.elapsedTime * 7;
+      ref.current.position.x = Math.cos(t) * 0.25;
+      ref.current.position.z = Math.sin(t) * 0.25;
+      ref.current.rotation.z = Math.sin(t) * 0.2;
+    } else {
+      ref.current.position.x = 1.35;
+      ref.current.position.z = 0.35;
+      ref.current.rotation.z = Math.sin(state.clock.elapsedTime * 2) * 0.05;
+    }
+  });
+
+  if (!utensilId) return null;
+
+  // Burner heat has its own ring on the stove; still show a small burner dial indicator
+  if (utensilId === 'pan-heat') {
+    return (
+      <group position={[1.3, 0.12, 0.7]}>
+        <mesh castShadow>
+          <cylinderGeometry args={[0.14, 0.16, 0.1, 20]} />
+          <meshStandardMaterial color={isActionActive ? '#E85D2A' : '#4B3028'} emissive={isActionActive ? '#E85D2A' : '#000000'} emissiveIntensity={0.6} />
+        </mesh>
+      </group>
+    );
+  }
+
+  const isScoop = utensilId === 'ice-scoop' || utensilId === 'ladle';
+  const isPour = utensilId === 'pour-spout';
+
+  if (isPour && isActionActive) return null; // PouringStream handles the active pour animation
+
+  return (
+    <group ref={ref} position={[1.35, isCooking ? 0.55 : 0.95, 0.35]}>
+      {isPour ? (
+        <group rotation={[0, 0, 0.25]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.2, 0.24, 0.55, 24]} />
+            <meshStandardMaterial color="#FAF6EE" roughness={0.25} />
+          </mesh>
+          <mesh position={[0.22, 0.05, 0]}>
+            <torusGeometry args={[0.12, 0.03, 10, 20, Math.PI]} />
+            <meshStandardMaterial color="#FAF6EE" roughness={0.25} />
+          </mesh>
+        </group>
+      ) : isScoop ? (
+        <group rotation={[0.3, 0, -0.4]}>
+          <mesh position={[0, 0.28, 0]} castShadow>
+            <cylinderGeometry args={[0.025, 0.025, 0.7, 12]} />
+            <meshStandardMaterial color="#D4D4D8" roughness={0.3} />
+          </mesh>
+          <mesh position={[0, -0.1, 0]} castShadow>
+            <sphereGeometry args={[0.14, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#E4E4E7" roughness={0.25} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ) : (
+        <group>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.025, 0.025, 1.25, 12]} />
+            <meshStandardMaterial color={isCooking ? '#A8703D' : '#D4D4D8'} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, -0.6, 0]} castShadow>
+            <boxGeometry args={[isCooking ? 0.22 : 0.1, 0.04, isCooking ? 0.34 : 0.14]} />
+            <meshStandardMaterial color={isCooking ? '#8B5E3C' : '#D4D4D8'} roughness={0.5} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+function BeverageStation({ simState, selectedUtensil, onContainerClick }) {
   const targetHeight = Math.max(0.12, simState.liquidLevel * 1.65);
 
   const icePositions = [
@@ -176,6 +251,11 @@ function BeverageStation({ simState, onContainerClick }) {
 
       <PouringStream active={simState.isPouring} color={simState.pourColor} />
       <StirringTool active={simState.isStirring} isSkillet={false} />
+      <ActiveUtensilPreview
+        utensilId={selectedUtensil}
+        isActionActive={simState.isPouring || simState.isStirring || simState.isActing}
+        isCooking={false}
+      />
     </group>
   );
 }
@@ -290,7 +370,7 @@ function FoodContents({ simState }) {
   );
 }
 
-function CookingSkilletStation({ simState, container, onContainerClick }) {
+function CookingSkilletStation({ simState, container, selectedUtensil, onContainerClick }) {
   const isPlateOnly = container === 'plate';
   const showPlatedDish = isPlateOnly || simState.cookedState === 'plated';
 
@@ -333,6 +413,11 @@ function CookingSkilletStation({ simState, container, onContainerClick }) {
             {!showPlatedDish && <FoodContents simState={simState} />}
             <PouringStream active={simState.isPouring} color={simState.pourColor} />
             <StirringTool active={simState.isStirring} isSkillet={true} />
+            <ActiveUtensilPreview
+              utensilId={selectedUtensil}
+              isActionActive={simState.isPouring || simState.isStirring || simState.isActing}
+              isCooking={true}
+            />
           </group>
         </>
       )}
@@ -357,7 +442,7 @@ function CookingSkilletStation({ simState, container, onContainerClick }) {
   );
 }
 
-export default function Kitchen3DCanvas({ station, container, simState, onContainerClick }) {
+export default function Kitchen3DCanvas({ station, container, simState, selectedUtensil, onContainerClick }) {
   return (
     <Canvas
       shadows
@@ -389,9 +474,18 @@ export default function Kitchen3DCanvas({ station, container, simState, onContai
       </mesh>
 
       {station === 'cooking' ? (
-        <CookingSkilletStation simState={simState} container={container} onContainerClick={onContainerClick} />
+        <CookingSkilletStation
+          simState={simState}
+          container={container}
+          selectedUtensil={selectedUtensil}
+          onContainerClick={onContainerClick}
+        />
       ) : (
-        <BeverageStation simState={simState} onContainerClick={onContainerClick} />
+        <BeverageStation
+          simState={simState}
+          selectedUtensil={selectedUtensil}
+          onContainerClick={onContainerClick}
+        />
       )}
 
       <ContactShadows position={[0, 0.08, 0]} opacity={0.3} scale={9} blur={2} far={3} />

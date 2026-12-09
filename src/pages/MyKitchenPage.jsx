@@ -46,12 +46,20 @@ export default function MyKitchenPage() {
               <h1 className="font-display text-3xl font-bold text-espresso">{currentUser.displayName}&rsquo;s Kitchen</h1>
             </div>
           </div>
-          <Link
-            to="/publish"
-            className="inline-flex items-center gap-2 rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            <PlusCircle className="h-4 w-4" /> Publish Recipe
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to={`/creator/${currentUser.id}`}
+              className="inline-flex items-center gap-2 rounded-full border border-espresso/15 bg-white/80 px-4 py-2.5 text-xs font-semibold text-espresso hover:bg-white"
+            >
+              Edit Profile & Photo
+            </Link>
+            <Link
+              to="/publish"
+              className="inline-flex items-center gap-2 rounded-full bg-caramel px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              <PlusCircle className="h-4 w-4" /> Publish Recipe
+            </Link>
+          </div>
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">

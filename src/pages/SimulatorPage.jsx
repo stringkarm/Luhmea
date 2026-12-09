@@ -25,6 +25,7 @@ const INITIAL_SIM_STATE = {
   isPouring: false,
   pourColor: '#8B5E3C',
   isStirring: false,
+  isActing: false,
   heatLevel: 0,
   panItems: [],
   addedItems: [],
@@ -111,12 +112,13 @@ export default function SimulatorPage() {
         isPouring: isPour,
         pourColor: ingObj?.color || ve.liquidColor || prev.pourColor,
         isStirring: isStir || Boolean(ve.stirAnimation),
+        isActing: true,
       };
     });
 
     setTimeout(() => {
-      setSimState((prev) => ({ ...prev, isPouring: false, isStirring: false }));
-    }, 1100);
+      setSimState((prev) => ({ ...prev, isPouring: false, isStirring: false, isActing: false }));
+    }, 1200);
   };
 
   const attemptAction = (ingredientId, utensilId) => {
@@ -272,6 +274,7 @@ export default function SimulatorPage() {
                   station={config.station}
                   container={config.container}
                   simState={simState}
+                  selectedUtensil={selectedUtensil}
                   onContainerClick={() => {
                     if (selectedIngredient && selectedUtensil) {
                       attemptAction(selectedIngredient, selectedUtensil);

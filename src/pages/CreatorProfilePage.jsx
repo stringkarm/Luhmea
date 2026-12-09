@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Heart, Users, Award, Edit3, Check } from 'lucide-react';
+import { Heart, Users, Award, Edit3, Check, Upload, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SPECIALTY_OPTIONS } from '../data/categories';
 import RecipeCard from '../components/RecipeCard';
@@ -14,6 +14,7 @@ export default function CreatorProfilePage() {
   const [editing, setEditing] = useState(false);
   const [bioDraft, setBioDraft] = useState(creator?.bio || '');
   const [specsDraft, setSpecsDraft] = useState(creator?.specialties || []);
+  const [avatarDraft, setAvatarDraft] = useState(creator?.avatar || null);
 
   if (!creator) {
     return (
@@ -32,8 +33,22 @@ export default function CreatorProfilePage() {
   const isOwnProfile = currentUser?.id === creator.id;
   const isFollowing = currentUser ? currentUser.following.includes(creator.id) : false;
 
+  const handleAvatarFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      alert('Please choose an image smaller than 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAvatarDraft(String(reader.result));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const saveEdit = () => {
-    updateProfile({ bio: bioDraft, specialties: specsDraft });
+    updateProfile({ bio: bioDraft, specialties: specsDraft, avatar: avatarDraft || null });
     setEditing(false);
   };
 
@@ -65,6 +80,7 @@ export default function CreatorProfilePage() {
                 onClick={() => {
                   setBioDraft(creator.bio);
                   setSpecsDraft(creator.specialties);
+                  setAvatarDraft(creator.avatar || null);
                   setEditing(!editing);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full border border-espresso/20 bg-cream px-5 py-2.5 text-xs font-semibold text-espresso"
@@ -88,6 +104,36 @@ export default function CreatorProfilePage() {
 
         {editing ? (
           <div className="mt-6 space-y-4 rounded-2xl bg-cream-light p-5">
+            <div>
+              <label className="mb-2 block text-xs font-semibold text-coffee">Profile Picture</label>
+              <div className="flex flex-wrap items-center gap-4">
+                <UserAvatar user={{ ...creator, avatar: avatarDraft }} size="lg" className="rounded-2xl" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-espresso px-4 py-2 text-xs font-semibold text-cream hover:bg-espresso-light">
+                      <Upload className="h-3.5 w-3.5" /> Upload Photo
+                      <input type="file" accept="image/*" onChange={handleAvatarFile} className="hidden" />
+                    </label>
+                    {avatarDraft && (
+                      <button
+                        type="button"
+                        onClick={() => setAvatarDraft(null)}
+                        className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove Photo
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="url"
+                    value={avatarDraft || ''}
+                    onChange={(e) => setAvatarDraft(e.target.value)}
+                    placeholder="Or paste an image URL..."
+                    className="w-full rounded-xl border border-espresso/15 bg-white px-3 py-1.5 text-xs outline-none"
+                  />
+                </div>
+              </div>
+            </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-coffee">Bio</label>
               <textarea
