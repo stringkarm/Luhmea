@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PlusCircle, Users, Flame, Clock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import RecipeCard from '../components/RecipeCard';
+import UserAvatar from '../components/UserAvatar';
 
 export default function CommunityPage() {
   const { recipes, categories, users } = useApp();
@@ -58,7 +59,7 @@ export default function CommunityPage() {
                 className="flex flex-col rounded-3xl border border-espresso/10 bg-white p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-caramel"
               >
                 <div className="flex items-center gap-3">
-                  <img src={creator.avatar} alt="" className="h-12 w-12 rounded-2xl object-cover" />
+                  <UserAvatar user={creator} size="lg" className="h-12 w-12 rounded-2xl" />
                   <div className="min-w-0">
                     <p className="truncate font-display text-base font-bold text-espresso">{creator.displayName}</p>
                     <p className="truncate text-xs text-coffee">@{creator.username}</p>

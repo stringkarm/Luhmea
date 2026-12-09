@@ -43,7 +43,8 @@ export default function PublishRecipePage() {
   ]);
 
   const [enable3D, setEnable3D] = useState(true);
-  const [simStation, setSimStation] = useState('beverage');
+  const [simContainer, setSimContainer] = useState('tall-glass'); // 'tall-glass' | 'skillet' | 'plate'
+  const simStation = simContainer === 'tall-glass' ? 'beverage' : 'cooking';
 
   const handleAddCategory = () => {
     const created = addCategory({ name: newCatName, group: newCatGroup });
@@ -83,7 +84,7 @@ export default function PublishRecipePage() {
 
       simulationConfig = {
         station: simStation,
-        container: simStation === 'beverage' ? 'tall-glass' : 'skillet',
+        container: simContainer,
         availableIngredients: simIngredients,
         availableUtensils: simUtensils,
         steps: steps.map((s, idx) => ({
@@ -106,8 +107,7 @@ export default function PublishRecipePage() {
               : {
                   liquidLevel: 0.18,
                   liquidColor: '#E8C458',
-                  heatLevel: 2,
-                  panItems: ['garlic', 'rice'],
+                  heatLevel: simContainer === 'skillet' ? 2 : 0,
                   cookedState: idx === steps.length - 1 ? 'plated' : 'toasted',
                 },
         })),
@@ -444,46 +444,69 @@ export default function PublishRecipePage() {
             </div>
           </div>
 
-          {/* 3D Simulation Compatibility Toggle */}
+          {/* 3D Simulation Compatibility Selector */}
           <div className="rounded-2xl border border-sage-dark/30 bg-sage/15 p-4">
-            <label className="flex cursor-pointer items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Box className="h-5 w-5 text-sage-dark" />
                 <div>
-                  <p className="text-sm font-bold text-espresso">Enable "Try This Recipe in 3D"</p>
+                  <p className="text-sm font-bold text-espresso">Recipe Format</p>
                   <p className="text-xs text-coffee">
-                    Automatically generate interactive 3D simulator steps from your ingredients and instructions.
+                    Choose whether this recipe includes the interactive 3D kitchen simulator or standard guided steps only.
                   </p>
                 </div>
               </div>
-              <input
-                type="checkbox"
-                checked={enable3D}
-                onChange={(e) => setEnable3D(e.target.checked)}
-                className="h-5 w-5 accent-espresso"
-              />
-            </label>
-
-            {enable3D && (
-              <div className="mt-3 flex items-center gap-3 border-t border-sage-dark/20 pt-3">
-                <span className="text-xs font-semibold text-espresso">3D Kitchen Station:</span>
+              <div className="flex rounded-full bg-white/80 p-1">
                 <button
                   type="button"
-                  onClick={() => setSimStation('beverage')}
-                  className={`rounded-full px-3.5 py-1 text-xs font-semibold ${
-                    simStation === 'beverage' ? 'bg-espresso text-cream' : 'bg-white text-espresso'
+                  onClick={() => setEnable3D(true)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    enable3D ? 'bg-espresso text-cream' : 'text-coffee'
                   }`}
                 >
-                  Beverage Glass Bar
+                  Interactive 3D
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSimStation('cooking')}
+                  onClick={() => setEnable3D(false)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    !enable3D ? 'bg-espresso text-cream' : 'text-coffee'
+                  }`}
+                >
+                  Standard (No 3D)
+                </button>
+              </div>
+            </div>
+
+            {enable3D && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sage-dark/20 pt-3">
+                <span className="text-xs font-semibold text-espresso">3D Container:</span>
+                <button
+                  type="button"
+                  onClick={() => setSimContainer('tall-glass')}
                   className={`rounded-full px-3.5 py-1 text-xs font-semibold ${
-                    simStation === 'cooking' ? 'bg-espresso text-cream' : 'bg-white text-espresso'
+                    simContainer === 'tall-glass' ? 'bg-espresso text-cream' : 'bg-white text-espresso'
+                  }`}
+                >
+                  Beverage Glass
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimContainer('skillet')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-semibold ${
+                    simContainer === 'skillet' ? 'bg-espresso text-cream' : 'bg-white text-espresso'
                   }`}
                 >
                   Skillet & Burner
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSimContainer('plate')}
+                  className={`rounded-full px-3.5 py-1 text-xs font-semibold ${
+                    simContainer === 'plate' ? 'bg-espresso text-cream' : 'bg-white text-espresso'
+                  }`}
+                >
+                  Serving Plate
                 </button>
               </div>
             )}

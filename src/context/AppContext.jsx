@@ -80,7 +80,7 @@ export function AppProvider({ children }) {
         displayName: meta.displayName || sbUser.email?.split('@')[0] || 'Luhmea Chef',
         email: sbUser.email,
         role: sbUser.email === 'kareumdevsupport@gmail.com' ? 'admin' : 'creator',
-        avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+        avatar: meta.avatar || null,
         bio: meta.bio || 'Home cook exploring Luhmea.',
         specialties: meta.specialties || ['Beginner cook'],
         followers: [],
@@ -182,12 +182,10 @@ export function AppProvider({ children }) {
         showToast(error.message, 'error');
         return false;
       }
-      setAuthModalOpen(false);
       if (data?.session) {
-        showToast(`Account created! Welcome to Luhmea, ${displayName.trim()}.`);
-      } else {
-        showToast('Confirmation email sent! Check your inbox to verify your account.', 'info');
+        await supabase.auth.signOut();
       }
+      showToast('Account created! Please sign in with your new account.');
       return true;
     }
 
@@ -205,7 +203,7 @@ export function AppProvider({ children }) {
       email: email.trim(),
       password,
       role: email.trim().toLowerCase() === 'kareumdevsupport@gmail.com' ? 'admin' : 'creator',
-      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=300&q=80',
+      avatar: null,
       bio: bio?.trim() || 'Home cook exploring Luhmea.',
       specialties: specialties?.length ? specialties : ['Beginner cook'],
       followers: [],
@@ -215,10 +213,8 @@ export function AppProvider({ children }) {
     setState((prev) => ({
       ...prev,
       users: [...prev.users, newUser],
-      currentUserId: newUser.id,
     }));
-    setAuthModalOpen(false);
-    showToast(`Account created! Welcome to Luhmea, ${newUser.displayName}.`);
+    showToast('Account created! Please sign in to continue.');
     return true;
   };
 

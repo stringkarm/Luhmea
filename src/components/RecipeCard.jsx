@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Bookmark, Clock, Star, Box, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import UserAvatar from './UserAvatar';
 
 export default function RecipeCard({ recipe }) {
   const { categories, users, currentUser, savedByUser, toggleSave } = useApp();
@@ -84,11 +85,7 @@ export default function RecipeCard({ recipe }) {
             to={`/creator/${author?.id || 'user-luhmea-official'}`}
             className="flex items-center gap-2 hover:text-espresso"
           >
-            <img
-              src={author?.avatar}
-              alt={author?.displayName}
-              className="h-6 w-6 rounded-full object-cover"
-            />
+            <UserAvatar user={author} size="xs" />
             <span className="truncate font-medium">
               {recipe.isOfficial ? 'Luhmea Studio' : author?.displayName || 'Creator'}
             </span>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Star, Trash2, Check, X, Plus, Ban } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import UserAvatar from '../components/UserAvatar';
 
 export default function AdminPage() {
   const {
@@ -182,7 +183,7 @@ export default function AdminPage() {
             {users.map((u) => (
               <div key={u.id} className="flex items-center justify-between rounded-2xl bg-cream-light p-3.5">
                 <div className="flex items-center gap-3">
-                  <img src={u.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <UserAvatar user={u} size="md" />
                   <div>
                     <p className="text-sm font-bold text-espresso">{u.displayName}</p>
                     <p className="text-xs text-coffee">

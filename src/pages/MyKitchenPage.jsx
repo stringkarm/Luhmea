@@ -4,6 +4,7 @@ import { Award, Bookmark, CheckCircle2, ChefHat, Clock, Heart, PlusCircle } from
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS_CATALOG } from '../data/categories';
 import RecipeCard from '../components/RecipeCard';
+import UserAvatar from '../components/UserAvatar';
 
 export default function MyKitchenPage() {
   const { currentUser, setAuthModalOpen, recipes, users, userProgress } = useApp();
@@ -39,7 +40,7 @@ export default function MyKitchenPage() {
       <div className="rounded-[2rem] border border-espresso/10 bg-white p-6 shadow-soft sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <img src={currentUser.avatar} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+            <UserAvatar user={currentUser} size="lg" className="h-16 w-16 rounded-2xl" />
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-caramel-dark">Personal Dashboard</span>
               <h1 className="font-display text-3xl font-bold text-espresso">{currentUser.displayName}&rsquo;s Kitchen</h1>
@@ -185,7 +186,7 @@ export default function MyKitchenPage() {
                   to={`/creator/${c.id}`}
                   className="flex items-center gap-3 rounded-2xl bg-cream-light p-2.5 hover:bg-cream"
                 >
-                  <img src={c.avatar} alt="" className="h-11 w-11 rounded-full object-cover" />
+                  <UserAvatar user={c} size="md" className="h-11 w-11" />
                   <div>
                     <p className="text-sm font-bold text-espresso">{c.displayName}</p>
                     <p className="text-xs text-coffee">@{c.username}</p>

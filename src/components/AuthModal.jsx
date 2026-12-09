@@ -35,7 +35,7 @@ export default function AuthModal() {
   const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    await registerUser({
+    const ok = await registerUser({
       displayName,
       username,
       email: regEmail,
@@ -44,6 +44,11 @@ export default function AuthModal() {
       specialties: selectedSpecialties,
     });
     setLoading(false);
+    if (ok) {
+      setEmailInput(regEmail);
+      setPasswordInput('');
+      setMode('signin');
+    }
   };
 
   return (

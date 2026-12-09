@@ -4,6 +4,7 @@ import { Heart, Users, Award, Edit3, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SPECIALTY_OPTIONS } from '../data/categories';
 import RecipeCard from '../components/RecipeCard';
+import UserAvatar from '../components/UserAvatar';
 
 export default function CreatorProfilePage() {
   const { id } = useParams();
@@ -41,11 +42,7 @@ export default function CreatorProfilePage() {
       <div className="rounded-[2rem] border border-espresso/10 bg-white p-6 shadow-soft sm:p-10">
         <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-5">
-            <img
-              src={creator.avatar}
-              alt={creator.displayName}
-              className="h-24 w-24 rounded-3xl object-cover shadow-soft"
-            />
+            <UserAvatar user={creator} size="xl" className="rounded-3xl" />
             <div>
               <h1 className="font-display text-3xl font-bold text-espresso">{creator.displayName}</h1>
               <p className="text-sm font-medium text-coffee">@{creator.username}</p>

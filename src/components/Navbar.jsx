@@ -14,6 +14,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import UserAvatar from './UserAvatar';
 
 export default function Navbar() {
   const { currentUser, signOut, setAuthModalOpen } = useApp();
@@ -83,11 +84,7 @@ export default function Navbar() {
           {currentUser ? (
             <div className="flex items-center gap-2 rounded-full border border-espresso/15 bg-white py-1 pl-1.5 pr-3 shadow-sm">
               <Link to={`/creator/${currentUser.id}`} className="flex items-center gap-2">
-                <img
-                  src={currentUser.avatar}
-                  alt={currentUser.displayName}
-                  className="h-7 w-7 rounded-full object-cover"
-                />
+                <UserAvatar user={currentUser} size="xs" className="h-7 w-7" />
                 <span className="text-xs font-semibold text-espresso">{currentUser.displayName.split(' ')[0]}</span>
               </Link>
               <button
@@ -158,7 +155,7 @@ export default function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <img src={currentUser.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                  <UserAvatar user={currentUser} size="sm" />
                   <div>
                     <p className="text-sm font-semibold text-espresso">{currentUser.displayName}</p>
                     <p className="text-xs text-coffee">@{currentUser.username}</p>

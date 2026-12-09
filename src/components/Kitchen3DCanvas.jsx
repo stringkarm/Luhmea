@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows, Environment, OrbitControls, RoundedBox } from '@react-three/drei';
+import { ContactShadows, OrbitControls, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 
 function PouringStream({ active, color }) {
@@ -17,12 +17,12 @@ function PouringStream({ active, color }) {
       <group position={[0.35, 0.75, 0]} rotation={[0, 0, 0.75]}>
         <mesh castShadow>
           <cylinderGeometry args={[0.24, 0.28, 0.65, 24]} />
-          <meshStandardMaterial color="#FAF6EE" roughness={0.25} metalness={0.1} />
+          <meshStandardMaterial color="#FAF6EE" roughness={0.25} metalness={0.05} />
         </mesh>
       </group>
       <mesh ref={ref} position={[-0.12, -0.15, 0]}>
         <cylinderGeometry args={[0.045, 0.035, 1.65, 16]} />
-        <meshStandardMaterial color={color || '#8B5E3C'} transparent opacity={0.9} roughness={0.15} />
+        <meshStandardMaterial color={color || '#8B5E3C'} transparent opacity={0.92} roughness={0.15} />
       </mesh>
     </group>
   );
@@ -40,13 +40,13 @@ function StirringTool({ active, isSkillet }) {
   });
   if (!active) return null;
   return (
-    <group ref={ref} position={[0, isSkillet ? 0.65 : 1.05, 0]}>
+    <group ref={ref} position={[0, isSkillet ? 0.75 : 1.05, 0]}>
       <mesh castShadow>
-        <cylinderGeometry args={[0.025, 0.025, 1.5, 12]} />
-        <meshStandardMaterial color={isSkillet ? '#A8703D' : '#D4D4D8'} metalness={isSkillet ? 0.1 : 0.85} roughness={0.3} />
+        <cylinderGeometry args={[0.025, 0.025, 1.45, 12]} />
+        <meshStandardMaterial color={isSkillet ? '#A8703D' : '#D4D4D8'} roughness={0.35} />
       </mesh>
       {isSkillet && (
-        <mesh position={[0, -0.72, 0]} castShadow>
+        <mesh position={[0, -0.7, 0]} castShadow>
           <boxGeometry args={[0.22, 0.04, 0.36]} />
           <meshStandardMaterial color="#8B5E3C" roughness={0.6} />
         </mesh>
@@ -56,24 +56,14 @@ function StirringTool({ active, isSkillet }) {
 }
 
 function BeverageStation({ simState, onContainerClick }) {
-  const liquidRef = useRef();
-  const currentHeightRef = useRef(0.05);
-  const targetHeight = Math.max(0.08, simState.liquidLevel * 1.65);
-
-  useFrame((_, delta) => {
-    if (liquidRef.current && simState.liquidLevel > 0) {
-      currentHeightRef.current = THREE.MathUtils.lerp(currentHeightRef.current, targetHeight, Math.min(1, delta * 5));
-      liquidRef.current.scale.y = currentHeightRef.current;
-      liquidRef.current.position.y = -0.84 + currentHeightRef.current * 0.5;
-    }
-  });
+  const targetHeight = Math.max(0.12, simState.liquidLevel * 1.65);
 
   const icePositions = [
-    [-0.18, 0.1, 0.1],
-    [0.16, 0.22, -0.12],
-    [-0.08, 0.35, -0.16],
-    [0.14, 0.02, 0.16],
-    [0.0, 0.45, 0.06],
+    [-0.18, 0.05, 0.1],
+    [0.16, 0.18, -0.12],
+    [-0.08, 0.3, -0.16],
+    [0.14, -0.04, 0.16],
+    [0.0, 0.4, 0.06],
   ];
 
   const bobaPositions = [
@@ -93,16 +83,11 @@ function BeverageStation({ simState, onContainerClick }) {
         <meshStandardMaterial color="#8B5E3C" roughness={0.75} />
       </mesh>
 
-      {/* Dynamic Liquid Fill (rendered BEFORE outer glass) */}
+      {/* Dynamic Liquid Fill */}
       {simState.liquidLevel > 0 && (
-        <mesh ref={liquidRef} position={[0, -0.8, 0]} renderOrder={1}>
+        <mesh position={[0, -0.84 + targetHeight * 0.5, 0]} scale={[1, targetHeight, 1]} renderOrder={1}>
           <cylinderGeometry args={[0.47, 0.39, 1, 32]} />
-          <meshStandardMaterial
-            color={simState.liquidColor}
-            transparent
-            opacity={0.92}
-            roughness={0.2}
-          />
+          <meshStandardMaterial color={simState.liquidColor || '#C58B55'} roughness={0.2} />
         </mesh>
       )}
 
@@ -134,7 +119,7 @@ function BeverageStation({ simState, onContainerClick }) {
             rotation={[idx * 0.4, idx * 0.7, 0.2]}
             renderOrder={1}
           >
-            <meshStandardMaterial color="#DDF3FF" transparent opacity={0.72} roughness={0.12} />
+            <meshStandardMaterial color="#CFEFFF" transparent opacity={0.78} roughness={0.12} />
           </RoundedBox>
         ))}
 
@@ -148,7 +133,7 @@ function BeverageStation({ simState, onContainerClick }) {
             position={[Math.cos(angle) * 0.16, -0.65 + (idx % 3) * 0.12, Math.sin(angle) * 0.16]}
             renderOrder={1}
           >
-            <sphereGeometry args={[0.065, 12, 12]} />
+            <sphereGeometry args={[0.07, 12, 12]} />
             <meshStandardMaterial color={item.color || '#C58B55'} roughness={0.35} />
           </mesh>
         );
@@ -173,18 +158,17 @@ function BeverageStation({ simState, onContainerClick }) {
       {/* Glass Bottom */}
       <mesh position={[0, -0.9, 0]} renderOrder={2}>
         <cylinderGeometry args={[0.44, 0.44, 0.06, 32]} />
-        <meshStandardMaterial color="#E6F2F8" transparent opacity={0.45} depthWrite={false} roughness={0.1} />
+        <meshStandardMaterial color="#DCEEF7" transparent opacity={0.45} depthWrite={false} roughness={0.1} />
       </mesh>
 
-      {/* Glass Outer Shell (depthWrite=false so contents inside always show cleanly) */}
-      <mesh castShadow renderOrder={2}>
+      {/* Glass Outer Shell */}
+      <mesh renderOrder={2}>
         <cylinderGeometry args={[0.56, 0.44, 1.85, 36, 1, true]} />
         <meshStandardMaterial
-          color="#ffffff"
+          color="#FFFFFF"
           transparent
-          opacity={0.26}
-          roughness={0.08}
-          metalness={0.1}
+          opacity={0.24}
+          roughness={0.1}
           depthWrite={false}
           side={THREE.DoubleSide}
         />
@@ -207,23 +191,18 @@ function FoodContents({ simState }) {
   );
 
   return (
-    <group>
+    <group position={[0, 0.04, 0]}>
       {/* Oil / Butter / Cream Surface */}
       {simState.liquidLevel > 0 && (
-        <mesh position={[0, 0.04, 0]}>
-          <cylinderGeometry args={[0.82, 0.82, 0.035, 32]} />
-          <meshStandardMaterial
-            color={simState.liquidColor || '#E8C458'}
-            transparent
-            opacity={0.88}
-            roughness={0.15}
-          />
+        <mesh position={[0, 0.015, 0]}>
+          <cylinderGeometry args={[0.78, 0.78, 0.03, 32]} />
+          <meshStandardMaterial color={simState.liquidColor || '#E8C458'} roughness={0.2} />
         </mesh>
       )}
 
       {/* Garlic pieces */}
       {hasGarlic && (
-        <group position={[-0.25, 0.08, 0.15]}>
+        <group position={[-0.25, 0.06, 0.15]}>
           {[
             [0, 0, 0],
             [0.14, 0, 0.08],
@@ -231,7 +210,7 @@ function FoodContents({ simState }) {
             [0.08, 0, -0.1],
           ].map((p, i) => (
             <mesh key={i} position={p} castShadow>
-              <dodecahedronGeometry args={[0.055]} />
+              <dodecahedronGeometry args={[0.065]} />
               <meshStandardMaterial color={simState.cookedState === 'sauteed' ? '#D9A760' : '#F5E6C4'} />
             </mesh>
           ))}
@@ -251,10 +230,10 @@ function FoodContents({ simState }) {
 
       {/* Pasta */}
       {hasPasta && (
-        <group position={[0, 0.13, 0]}>
+        <group position={[0, 0.12, 0]}>
           {[0, 0.7, 1.4, 2.1].map((rot, i) => (
-            <mesh key={i} rotation={[Math.PI / 2, 0, rot]} position={[0, i * 0.02, 0]} castShadow>
-              <torusGeometry args={[0.35 - i * 0.05, 0.055, 10, 24]} />
+            <mesh key={i} rotation={[Math.PI / 2, 0, rot]} position={[0, i * 0.025, 0]} castShadow>
+              <torusGeometry args={[0.35 - i * 0.05, 0.06, 10, 24]} />
               <meshStandardMaterial color="#F3D28B" roughness={0.45} />
             </mesh>
           ))}
@@ -263,29 +242,29 @@ function FoodContents({ simState }) {
 
       {/* Sunny-side-up Egg */}
       {hasEgg && (
-        <group position={[0.32, 0.09, 0.22]}>
-          <mesh scale={[1, 0.18, 0.9]} castShadow>
+        <group position={[0.32, 0.06, 0.22]}>
+          <mesh scale={[1, 0.22, 0.9]} castShadow>
             <sphereGeometry args={[0.3, 24, 16]} />
             <meshStandardMaterial color="#FFFDF7" roughness={0.3} />
           </mesh>
-          <mesh position={[0, 0.05, 0]} scale={[1, 0.65, 1]} castShadow>
+          <mesh position={[0, 0.06, 0]} scale={[1, 0.65, 1]} castShadow>
             <sphereGeometry args={[0.12, 20, 16]} />
             <meshStandardMaterial color="#F59E0B" roughness={0.2} />
           </mesh>
         </group>
       )}
 
-      {/* Generic/Community Ingredients (ensures pan or plate is never empty) */}
+      {/* Generic/Community Ingredients (always visible on pan/plate) */}
       {genericItems.map((item, idx) => {
-        const angle = idx * 1.3;
-        const radius = 0.15 + (idx % 3) * 0.14;
+        const angle = idx * 1.35;
+        const radius = 0.14 + (idx % 3) * 0.15;
         return (
           <mesh
             key={`${item.id}-${idx}`}
             position={[Math.cos(angle) * radius, 0.12, Math.sin(angle) * radius]}
             castShadow
           >
-            <dodecahedronGeometry args={[0.14, 1]} />
+            <dodecahedronGeometry args={[0.16, 1]} />
             <meshStandardMaterial color={item.color || '#C58B55'} roughness={0.5} />
           </mesh>
         );
@@ -293,7 +272,7 @@ function FoodContents({ simState }) {
 
       {/* Scallions / Parsley Garnish */}
       {hasScallions && (
-        <group position={[0, 0.25, 0]}>
+        <group position={[0, 0.24, 0]}>
           {[
             [-0.15, 0.05, 0.05],
             [0.1, 0.03, -0.1],
@@ -301,7 +280,7 @@ function FoodContents({ simState }) {
             [-0.08, 0.04, -0.14],
           ].map((p, i) => (
             <mesh key={i} position={p}>
-              <boxGeometry args={[0.06, 0.02, 0.06]} />
+              <boxGeometry args={[0.07, 0.025, 0.07]} />
               <meshStandardMaterial color="#4D8B3B" />
             </mesh>
           ))}
@@ -321,7 +300,7 @@ function CookingSkilletStation({ simState, container, onContainerClick }) {
         <>
           {/* Induction Burner Base */}
           <RoundedBox args={[2.2, 0.14, 2.2]} radius={0.06} position={[0, 0, 0]} receiveShadow castShadow>
-            <meshStandardMaterial color="#272423" roughness={0.4} metalness={0.3} />
+            <meshStandardMaterial color="#272423" roughness={0.45} />
           </RoundedBox>
           {/* Heat Ring */}
           <mesh position={[0, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -333,14 +312,20 @@ function CookingSkilletStation({ simState, container, onContainerClick }) {
             />
           </mesh>
 
-          {/* Skillet Body */}
-          <group position={[0, 0.24, 0]}>
-            <mesh castShadow receiveShadow>
-              <cylinderGeometry args={[1.05, 0.9, 0.26, 36]} />
-              <meshStandardMaterial color="#2F2D2E" metalness={0.6} roughness={0.35} />
+          {/* Hollow Open-Top Skillet */}
+          <group position={[0, 0.12, 0]}>
+            {/* Skillet Floor */}
+            <mesh position={[0, 0, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[0.92, 0.9, 0.05, 36]} />
+              <meshStandardMaterial color="#3A3638" roughness={0.45} />
+            </mesh>
+            {/* Skillet Outer Rim Wall (Open Top) */}
+            <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+              <cylinderGeometry args={[1.05, 0.92, 0.24, 36, 1, true]} />
+              <meshStandardMaterial color="#2F2D2E" roughness={0.4} side={THREE.DoubleSide} />
             </mesh>
             {/* Pan Handle */}
-            <mesh position={[1.45, 0.06, 0]} rotation={[0, 0, -0.08]} castShadow>
+            <mesh position={[1.45, 0.16, 0]} rotation={[0, 0, -0.08]} castShadow>
               <boxGeometry args={[1.05, 0.09, 0.16]} />
               <meshStandardMaterial color="#4B3028" roughness={0.6} />
             </mesh>
@@ -352,18 +337,18 @@ function CookingSkilletStation({ simState, container, onContainerClick }) {
         </>
       )}
 
-      {/* Ceramic Serving Plate (shown for plate container or when dish is plated) */}
+      {/* Ceramic Serving Plate */}
       {showPlatedDish && (
-        <group position={[isPlateOnly ? 0 : -2.15, isPlateOnly ? 0.12 : 0.02, 0]}>
+        <group position={[isPlateOnly ? 0 : -2.15, isPlateOnly ? 0.08 : 0.02, 0]}>
           <mesh receiveShadow castShadow>
-            <cylinderGeometry args={[1.05, 0.78, 0.1, 40]} />
-            <meshStandardMaterial color="#FAF8F4" roughness={0.18} />
+            <cylinderGeometry args={[1.05, 0.78, 0.06, 40]} />
+            <meshStandardMaterial color="#FAF8F4" roughness={0.22} />
           </mesh>
-          <mesh position={[0, 0.055, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.72, 0.75, 40]} />
             <meshStandardMaterial color="#E4D7C5" roughness={0.3} />
           </mesh>
-          <group position={[0, 0.06, 0]}>
+          <group position={[0, 0.02, 0]}>
             <FoodContents simState={simState} />
           </group>
         </group>
@@ -380,15 +365,16 @@ export default function Kitchen3DCanvas({ station, container, simState, onContai
       className="h-full w-full"
     >
       <color attach="background" args={['#F3ECE0']} />
-      <ambientLight intensity={0.7} />
+      <hemisphereLight args={['#FFFDF8', '#C5B199', 0.95]} />
+      <ambientLight intensity={0.6} />
       <directionalLight
         position={[4, 6, 4]}
-        intensity={1.25}
+        intensity={1.15}
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
       />
-      <pointLight position={[-3, 3, -2]} intensity={0.45} color="#FFE4C4" />
+      <pointLight position={[-3, 3.5, 2]} intensity={0.65} color="#FFE8CC" />
 
       {/* Café Wooden Countertop */}
       <mesh position={[0, -0.05, 0]} receiveShadow>
@@ -408,8 +394,7 @@ export default function Kitchen3DCanvas({ station, container, simState, onContai
         <BeverageStation simState={simState} onContainerClick={onContainerClick} />
       )}
 
-      <ContactShadows position={[0, 0.08, 0]} opacity={0.35} scale={9} blur={2} far={3} />
-      <Environment preset="apartment" />
+      <ContactShadows position={[0, 0.08, 0]} opacity={0.3} scale={9} blur={2} far={3} />
       <OrbitControls
         enablePan={false}
         minDistance={2.8}

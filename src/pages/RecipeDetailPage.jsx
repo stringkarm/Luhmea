@@ -19,6 +19,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import UserAvatar from '../components/UserAvatar';
 
 export default function RecipeDetailPage() {
   const { id } = useParams();
@@ -147,7 +148,7 @@ export default function RecipeDetailPage() {
             {author && (
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-espresso/10 bg-white p-3.5">
                 <Link to={`/creator/${author.id}`} className="flex items-center gap-3">
-                  <img src={author.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <UserAvatar user={author} size="md" />
                   <div>
                     <p className="text-sm font-bold text-espresso">{author.displayName}</p>
                     <p className="text-xs text-coffee">@{author.username}</p>
@@ -481,7 +482,7 @@ export default function RecipeDetailPage() {
                   const commenter = users.find((u) => u.id === c.userId);
                   return (
                     <div key={c.id} className="flex items-start gap-3 rounded-2xl bg-cream-light p-3.5">
-                      <img src={commenter?.avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                      <UserAvatar user={commenter} size="sm" />
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-bold text-espresso">{commenter?.displayName || 'User'}</p>
