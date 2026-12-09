@@ -61,25 +61,28 @@ function ActiveUtensilPreview({ utensilId, isActionActive, isCooking }) {
     if (!ref.current) return;
     if (isActionActive) {
       const t = state.clock.elapsedTime * 7;
-      ref.current.position.x = Math.cos(t) * 0.25;
-      ref.current.position.z = Math.sin(t) * 0.25;
-      ref.current.rotation.z = Math.sin(t) * 0.2;
+      ref.current.position.x = Math.cos(t) * 0.22;
+      ref.current.position.z = Math.sin(t) * 0.22;
+      ref.current.rotation.z = Math.sin(t) * 0.18;
     } else {
-      ref.current.position.x = 1.35;
-      ref.current.position.z = 0.35;
-      ref.current.rotation.z = Math.sin(state.clock.elapsedTime * 2) * 0.05;
+      ref.current.position.x = 1.05;
+      ref.current.position.z = 0.25;
+      ref.current.rotation.z = Math.sin(state.clock.elapsedTime * 2) * 0.04;
     }
   });
 
   if (!utensilId) return null;
 
-  // Burner heat has its own ring on the stove; still show a small burner dial indicator
   if (utensilId === 'pan-heat') {
     return (
-      <group position={[1.3, 0.12, 0.7]}>
+      <group position={[1.2, 0.08, 0.65]}>
         <mesh castShadow>
           <cylinderGeometry args={[0.14, 0.16, 0.1, 20]} />
-          <meshStandardMaterial color={isActionActive ? '#E85D2A' : '#4B3028'} emissive={isActionActive ? '#E85D2A' : '#000000'} emissiveIntensity={0.6} />
+          <meshStandardMaterial
+            color={isActionActive ? '#E85D2A' : '#4B3028'}
+            emissive={isActionActive ? '#E85D2A' : '#000000'}
+            emissiveIntensity={0.6}
+          />
         </mesh>
       </group>
     );
@@ -87,13 +90,14 @@ function ActiveUtensilPreview({ utensilId, isActionActive, isCooking }) {
 
   const isScoop = utensilId === 'ice-scoop' || utensilId === 'ladle';
   const isPour = utensilId === 'pour-spout';
+  const isWhisk = utensilId === 'whisk';
 
-  if (isPour && isActionActive) return null; // PouringStream handles the active pour animation
+  if (isPour && isActionActive) return null;
 
   return (
-    <group ref={ref} position={[1.35, isCooking ? 0.55 : 0.95, 0.35]}>
+    <group ref={ref} position={[1.05, isCooking ? 0.45 : 0.35, 0.25]}>
       {isPour ? (
-        <group rotation={[0, 0, 0.25]}>
+        <group rotation={[0, 0, 0.2]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.2, 0.24, 0.55, 24]} />
             <meshStandardMaterial color="#FAF6EE" roughness={0.25} />
@@ -104,24 +108,37 @@ function ActiveUtensilPreview({ utensilId, isActionActive, isCooking }) {
           </mesh>
         </group>
       ) : isScoop ? (
-        <group rotation={[0.3, 0, -0.4]}>
+        <group rotation={[0.25, 0, -0.3]}>
           <mesh position={[0, 0.28, 0]} castShadow>
-            <cylinderGeometry args={[0.025, 0.025, 0.7, 12]} />
-            <meshStandardMaterial color="#D4D4D8" roughness={0.3} />
+            <cylinderGeometry args={[0.03, 0.03, 0.7, 12]} />
+            <meshStandardMaterial color="#C8C8D0" roughness={0.3} />
           </mesh>
           <mesh position={[0, -0.1, 0]} castShadow>
-            <sphereGeometry args={[0.14, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <sphereGeometry args={[0.16, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <meshStandardMaterial color="#E4E4E7" roughness={0.25} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ) : isWhisk ? (
+        <group>
+          {/* Bamboo Handle */}
+          <mesh position={[0, 0.25, 0]} castShadow>
+            <cylinderGeometry args={[0.045, 0.04, 0.55, 16]} />
+            <meshStandardMaterial color="#C89F65" roughness={0.6} />
+          </mesh>
+          {/* Whisk Prongs */}
+          <mesh position={[0, -0.15, 0]} castShadow>
+            <sphereGeometry args={[0.14, 16, 12]} />
+            <meshStandardMaterial color="#D8B37C" wireframe />
           </mesh>
         </group>
       ) : (
         <group>
           <mesh castShadow>
-            <cylinderGeometry args={[0.025, 0.025, 1.25, 12]} />
+            <cylinderGeometry args={[0.03, 0.03, 1.15, 12]} />
             <meshStandardMaterial color={isCooking ? '#A8703D' : '#D4D4D8'} roughness={0.35} />
           </mesh>
-          <mesh position={[0, -0.6, 0]} castShadow>
-            <boxGeometry args={[isCooking ? 0.22 : 0.1, 0.04, isCooking ? 0.34 : 0.14]} />
+          <mesh position={[0, -0.56, 0]} castShadow>
+            <boxGeometry args={[isCooking ? 0.24 : 0.12, 0.04, isCooking ? 0.36 : 0.16]} />
             <meshStandardMaterial color={isCooking ? '#8B5E3C' : '#D4D4D8'} roughness={0.5} />
           </mesh>
         </group>

@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { X, Sparkles, UserPlus, LogIn, Mail } from 'lucide-react';
+import { X, Sparkles, UserPlus, LogIn, Mail, KeyRound } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SPECIALTY_OPTIONS } from '../data/categories';
 import { APP_CONFIG } from '../config/appConfig';
+import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 export default function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, signIn, registerUser } = useApp();
-  const [mode, setMode] = useState('signin');
+  const { authModalOpen, setAuthModalOpen, signIn, registerUser, resetPassword } = useApp();
+  const [mode, setMode] = useState('signin'); // 'signin' | 'register' | 'forgot'
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -51,6 +54,19 @@ export default function AuthModal() {
     }
   };
 
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    const ok = await resetPassword(forgotEmail, newPassword);
+    setLoading(false);
+    if (ok) {
+      setEmailInput(forgotEmail);
+      setPasswordInput('');
+      setNewPassword('');
+      setMode('signin');
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-espresso-deep/45 p-4 backdrop-blur-md">
       <div className="relative w-full max-w-lg rounded-[2rem] border border-white/60 bg-cream/85 p-6 shadow-elevated backdrop-blur-2xl sm:p-8">
@@ -67,7 +83,11 @@ export default function AuthModal() {
             Luhmea Account
           </span>
           <h2 className="mt-2 font-display text-2xl font-bold text-espresso">
-            {mode === 'signin' ? 'Sign in to your kitchen' : 'Create your creator account'}
+            {mode === 'signin'
+              ? 'Sign in to your kitchen'
+              : mode === 'register'
+              ? 'Create your creator account'
+              : 'Reset your password'}
           </h2>
           <p className="mt-1 text-sm text-coffee">
             Save recipes, track 3D cooking achievements, and publish your specialties.
@@ -109,9 +129,21 @@ export default function AuthModal() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-coffee">
-                Password
-              </label>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-semibold uppercase tracking-wider text-coffee">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotEmail(emailInput);
+                    setMode('forgot');
+                  }}
+                  className="text-xs font-semibold text-caramel-dark hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
               <input
                 type="password"
                 required
@@ -127,6 +159,57 @@ export default function AuthModal() {
               className="w-full rounded-2xl bg-espresso py-3 text-sm font-semibold text-cream transition hover:bg-espresso-light disabled:opacity-50"
             >
               {loading ? 'Signing in...' : 'Sign In'}
+            </button>
+          </form>
+        ) : mode === 'forgot' ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-coffee">
+                Registered Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={forgotEmail}
+                onChange={(e) => setForgotEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-2xl border border-white/60 bg-white/80 px-4 py-2.5 text-sm text-espresso outline-none focus:border-caramel"
+              />
+            </div>
+            {!isSupabaseConfigured && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-coffee">
+                  New Password (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-2xl border border-white/60 bg-white/80 px-4 py-2.5 text-sm text-espresso outline-none focus:border-caramel"
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-espresso py-3 text-sm font-semibold text-cream transition hover:bg-espresso-light disabled:opacity-50"
+            >
+              <KeyRound className="h-4 w-4" />
+              {loading
+                ? 'Sending...'
+                : isSupabaseConfigured
+                ? 'Send Password Reset Email'
+                : 'Update Password'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('signin')}
+              className="w-full text-center text-xs font-semibold text-coffee hover:text-espresso hover:underline"
+            >
+              ← Back to Sign In
             </button>
           </form>
         ) : (

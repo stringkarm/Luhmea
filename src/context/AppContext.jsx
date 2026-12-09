@@ -226,6 +226,43 @@ export function AppProvider({ children }) {
     showToast('Signed out of Luhmea.', 'info');
   };
 
+  const resetPassword = async (email, newPassword) => {
+    if (!email?.trim()) {
+      showToast('Please enter your email address.', 'error');
+      return false;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (error) {
+        showToast(error.message, 'error');
+        return false;
+      }
+      showToast('Password reset link sent! Check your email inbox.', 'info');
+      return true;
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      showToast('Please enter a new password (at least 6 characters).', 'error');
+      return false;
+    }
+    const exists = state.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+    if (!exists) {
+      showToast('No account found with that email address.', 'error');
+      return false;
+    }
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) =>
+        u.email.toLowerCase() === email.trim().toLowerCase() ? { ...u, password: newPassword } : u
+      ),
+    }));
+    showToast('Password updated! You can now sign in.');
+    return true;
+  };
+
   const updateProfile = (updates) => {
     if (!currentUser) return;
     setState((prev) => ({
@@ -544,6 +581,7 @@ export function AppProvider({ children }) {
     signIn,
     registerUser,
     signOut,
+    resetPassword,
     updateProfile,
     addCategory,
     publishRecipe,

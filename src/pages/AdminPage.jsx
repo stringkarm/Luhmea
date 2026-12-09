@@ -30,7 +30,7 @@ export default function AdminPage() {
         <ShieldCheck className="mx-auto h-12 w-12 text-caramel-dark" />
         <h1 className="mt-3 font-display text-3xl font-bold text-espresso">Administrator Access Required</h1>
         <p className="mt-2 text-sm text-coffee">
-          Sign in with the Luhmea Test Kitchen admin account (studio@luhmea.app) to access moderation tools.
+          Sign in with your administrator email (kareumdevsupport@gmail.com) to access moderation tools.
         </p>
         <button
           onClick={() => setAuthModalOpen(true)}

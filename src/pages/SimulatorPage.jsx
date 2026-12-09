@@ -121,26 +121,60 @@ export default function SimulatorPage() {
     }, 1200);
   };
 
+  const applyFreeIngredientVisuals = (ingObj, utObj) => {
+    const isLiquid = ingObj?.type === 'liquid' || utObj?.action === 'pour';
+    const isStir = utObj?.action === 'stir';
+    const isFry = utObj?.action === 'fry';
+
+    setSimState((prev) => ({
+      ...prev,
+      liquidLevel:
+        config.station === 'beverage' && isLiquid
+          ? Math.min(0.88, Math.max(0.28, prev.liquidLevel + 0.24))
+          : config.station === 'cooking' && isLiquid
+          ? Math.max(0.16, prev.liquidLevel)
+          : prev.liquidLevel,
+      liquidColor: isLiquid && ingObj?.color ? ingObj.color : prev.liquidColor,
+      hasIce: ingObj?.type === 'ice' ? true : prev.hasIce,
+      hasBoba: ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
+      garnish: ingObj?.type === 'garnish' ? ingObj.id : prev.garnish,
+      heatLevel: isFry ? 2 : prev.heatLevel,
+      panItems: ingObj ? Array.from(new Set([...prev.panItems, ingObj.id])) : prev.panItems,
+      addedItems: ingObj ? [...prev.addedItems, ingObj] : prev.addedItems,
+      isPouring: isLiquid,
+      pourColor: ingObj?.color || prev.pourColor,
+      isStirring: isStir,
+      isActing: true,
+    }));
+
+    setTimeout(() => {
+      setSimState((prev) => ({ ...prev, isPouring: false, isStirring: false, isActing: false }));
+    }, 1200);
+  };
+
   const attemptAction = (ingredientId, utensilId) => {
     if (isCompleted || !currentStep) return;
 
     const ingMatch = !currentStep.requiredIngredientId || ingredientId === currentStep.requiredIngredientId;
     const utMatch = !currentStep.requiredUtensilId || utensilId === currentStep.requiredUtensilId;
 
+    const ingObj = config.availableIngredients.find((i) => i.id === ingredientId);
+    const utObj = config.availableUtensils.find((u) => u.id === utensilId);
     const reqIngName =
       config.availableIngredients.find((i) => i.id === currentStep.requiredIngredientId)?.name || 'the required ingredient';
     const reqUtName =
       config.availableUtensils.find((u) => u.id === currentStep.requiredUtensilId)?.name || 'the required utensil';
 
     if (!ingMatch || !utMatch) {
+      // Still visually add the ingredient / animate the utensil in 3D so experimentation works!
+      applyFreeIngredientVisuals(ingObj, utObj);
       setFeedback({
         type: 'error',
-        message: `Not quite! For Step ${currentStep.stepNumber}, use "${reqIngName}" with "${reqUtName}".`,
+        message: `Added ${ingObj?.name || 'item'}! Guided Step ${currentStep.stepNumber} expects "${reqIngName}" with "${reqUtName}".`,
       });
       return;
     }
 
-    const ingObj = config.availableIngredients.find((i) => i.id === ingredientId);
     applyStepVisuals(currentStep, ingObj);
 
     setFeedback({
