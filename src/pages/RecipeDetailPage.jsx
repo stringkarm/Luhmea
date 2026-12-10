@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 export default function RecipeDetailPage() {
   const { id } = useParams();
@@ -150,7 +151,7 @@ export default function RecipeDetailPage() {
                 <Link to={`/creator/${author.id}`} className="flex items-center gap-3">
                   <UserAvatar user={author} size="md" />
                   <div>
-                    <p className="text-sm font-bold text-espresso">{author.displayName}</p>
+                    <p className="flex items-center gap-1 text-sm font-bold text-espresso">{author.displayName} <VerifiedBadge user={author} className="h-3.5 w-3.5" /></p>
                     <p className="text-xs text-coffee">@{author.username}</p>
                   </div>
                 </Link>

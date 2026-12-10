@@ -6,6 +6,19 @@ import { SEED_RECIPES, SEED_COMMENTS, SEED_REPORTS } from '../data/seedRecipes';
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient';
 
 const STORAGE_KEY = 'luhmea_platform_state_v2';
+const ADMIN_EMAIL = 'kareumdevsupport@gmail.com';
+const ADMIN_FOLLOWERS = 1000000;
+
+const isMainAdmin = (u) => (u?.email || '').toLowerCase() === ADMIN_EMAIL;
+
+// Adds derived fields: verified + displayed follower count. The main admin is always
+// verified, has 1,000,000 followers and follows nobody.
+function normalizeUser(u) {
+  if (isMainAdmin(u)) {
+    return { ...u, role: 'admin', verified: true, following: [], followerCount: ADMIN_FOLLOWERS };
+  }
+  return { ...u, verified: Boolean(u.verified), followerCount: (u.followers || []).length };
+}
 
 const AppContext = createContext(null);
 
@@ -115,9 +128,10 @@ export function AppProvider({ children }) {
     };
   }, []);
 
+  const users = useMemo(() => state.users.map(normalizeUser), [state.users]);
   const currentUser = useMemo(
-    () => state.users.find((u) => u.id === state.currentUserId) || null,
-    [state.users, state.currentUserId]
+    () => users.find((u) => u.id === state.currentUserId) || null,
+    [users, state.currentUserId]
   );
 
   // ---- Supabase cloud sync ----
@@ -317,13 +331,68 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const updateProfile = (updates) => {
-    if (!currentUser) return;
+  const updateProfile = async (updates) => {
+    if (!currentUser) return false;
+    const next = { ...updates };
+
+    if ('displayName' in next) {
+      next.displayName = (next.displayName || '').trim();
+      if (next.displayName.length < 2) {
+        showToast('Name must be at least 2 characters.', 'error');
+        return false;
+      }
+    }
+    if ('username' in next) {
+      const clean = (next.username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+      if (clean.length < 3) {
+        showToast('Username must be at least 3 characters (letters, numbers, underscore).', 'error');
+        return false;
+      }
+      if (state.users.some((u) => u.id !== currentUser.id && (u.username || '').toLowerCase() === clean)) {
+        showToast('That username is already taken.', 'error');
+        return false;
+      }
+      next.username = clean;
+    }
+    // Users can never change their own verification/role/follower data from here
+    delete next.verified;
+    delete next.role;
+    delete next.followerCount;
+
     setState((prev) => ({
       ...prev,
-      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, ...updates } : u)),
+      users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, ...next } : u)),
     }));
+
+    if (cloudEnabled && ('displayName' in next || 'username' in next)) {
+      supabase.auth
+        .updateUser({
+          data: {
+            ...(next.displayName ? { displayName: next.displayName } : {}),
+            ...(next.username ? { username: next.username } : {}),
+          },
+        })
+        .catch(() => {});
+    }
     showToast('Profile updated.');
+    return true;
+  };
+
+  // Admin only: grant / remove the verified badge
+  const toggleVerified = async (userId) => {
+    if (currentUser?.role !== 'admin') return;
+    const target = users.find((u) => u.id === userId);
+    if (!target || isMainAdmin(target)) return;
+    const nextValue = !target.verified;
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === userId ? { ...u, verified: nextValue } : u)),
+    }));
+    if (cloudEnabled && userId.length > 20) {
+      const { error } = await supabase.from('profiles').update({ verified: nextValue }).eq('id', userId);
+      if (error) console.warn('[Luhmea] verify update failed:', error.message);
+    }
+    showToast(nextValue ? `${target.displayName} is now verified.` : `Removed verification from ${target.displayName}.`, 'info');
   };
 
   // Category Management
@@ -435,6 +504,10 @@ export function AppProvider({ children }) {
       return;
     }
     if (targetUserId === currentUser.id) return;
+    if (isMainAdmin(currentUser)) {
+      showToast('The administrator account does not follow anyone.', 'info');
+      return;
+    }
     setState((prev) => {
       const isFollowing = currentUser.following.includes(targetUserId);
       return {
@@ -627,7 +700,9 @@ export function AppProvider({ children }) {
 
   const value = {
     ...state,
+    users,
     currentUser,
+    toggleVerified,
     userProgress,
     toast,
     authModalOpen,

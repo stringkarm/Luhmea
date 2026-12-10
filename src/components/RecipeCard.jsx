@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, Clock, Star, Box, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UserAvatar from './UserAvatar';
+import VerifiedBadge from './VerifiedBadge';
 
 export default function RecipeCard({ recipe }) {
   const { categories, users, currentUser, savedByUser, toggleSave } = useApp();
@@ -89,6 +90,7 @@ export default function RecipeCard({ recipe }) {
             <span className="truncate font-medium">
               {recipe.isOfficial ? 'Luhmea Studio' : author?.displayName || 'Creator'}
             </span>
+            {!recipe.isOfficial && <VerifiedBadge user={author} className="h-3.5 w-3.5" />}
           </Link>
 
           <div className="flex items-center gap-2.5 font-medium">

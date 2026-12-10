@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { SPECIALTY_OPTIONS } from '../data/categories';
 import RecipeCard from '../components/RecipeCard';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge, { formatCount } from '../components/VerifiedBadge';
 
 export default function CreatorProfilePage() {
   const { id } = useParams();
@@ -15,6 +16,8 @@ export default function CreatorProfilePage() {
   const [bioDraft, setBioDraft] = useState(creator?.bio || '');
   const [specsDraft, setSpecsDraft] = useState(creator?.specialties || []);
   const [avatarDraft, setAvatarDraft] = useState(creator?.avatar || null);
+  const [nameDraft, setNameDraft] = useState(creator?.displayName || '');
+  const [usernameDraft, setUsernameDraft] = useState(creator?.username || '');
 
   if (!creator) {
     return (
@@ -47,9 +50,15 @@ export default function CreatorProfilePage() {
     reader.readAsDataURL(file);
   };
 
-  const saveEdit = () => {
-    updateProfile({ bio: bioDraft, specialties: specsDraft, avatar: avatarDraft || null });
-    setEditing(false);
+  const saveEdit = async () => {
+    const ok = await updateProfile({
+      displayName: nameDraft,
+      username: usernameDraft,
+      bio: bioDraft,
+      specialties: specsDraft,
+      avatar: avatarDraft || null,
+    });
+    if (ok) setEditing(false);
   };
 
   return (
@@ -59,7 +68,10 @@ export default function CreatorProfilePage() {
           <div className="flex items-center gap-5">
             <UserAvatar user={creator} size="xl" className="rounded-3xl" />
             <div>
-              <h1 className="font-display text-3xl font-bold text-espresso">{creator.displayName}</h1>
+              <h1 className="flex items-center gap-2 font-display text-3xl font-bold text-espresso">
+                {creator.displayName}
+                <VerifiedBadge user={creator} className="h-6 w-6" />
+              </h1>
               <p className="text-sm font-medium text-coffee">@{creator.username}</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {creator.specialties.map((spec) => (
@@ -79,6 +91,8 @@ export default function CreatorProfilePage() {
               <button
                 onClick={() => {
                   setBioDraft(creator.bio);
+                  setNameDraft(creator.displayName);
+                  setUsernameDraft(creator.username);
                   setSpecsDraft(creator.specialties);
                   setAvatarDraft(creator.avatar || null);
                   setEditing(!editing);
@@ -134,6 +148,29 @@ export default function CreatorProfilePage() {
                 </div>
               </div>
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-coffee">Name</label>
+                <input
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={40}
+                  className="w-full rounded-xl border border-espresso/15 bg-white px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-coffee">Username</label>
+                <div className="flex items-center rounded-xl border border-espresso/15 bg-white px-3">
+                  <span className="text-sm text-coffee">@</span>
+                  <input
+                    value={usernameDraft}
+                    onChange={(e) => setUsernameDraft(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                    maxLength={24}
+                    className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                  />
+                </div>
+              </div>
+            </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-coffee">Bio</label>
               <textarea
@@ -185,7 +222,7 @@ export default function CreatorProfilePage() {
           </div>
           <div>
             <p className="flex items-center gap-1 font-display text-2xl font-bold text-espresso">
-              <Users className="h-4 w-4 text-caramel-dark" /> {creator.followers.length}
+              <Users className="h-4 w-4 text-caramel-dark" /> {formatCount(creator.followerCount)}
             </p>
             <p className="text-xs text-coffee">Followers ({creator.following.length} following)</p>
           </div>

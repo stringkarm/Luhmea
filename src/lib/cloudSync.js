@@ -23,7 +23,7 @@ export async function pullCloudData(state) {
     supabase.from('categories').select('id,data'),
     supabase.from('recipes').select('id,data'),
     supabase.from('comments').select('id,data'),
-    supabase.from('profiles').select('id,username,display_name,email,role,data'),
+    supabase.from('profiles').select('id,username,display_name,email,role,verified,data'),
   ]);
 
   const firstError = [cats, recs, coms, profs].find((r) => r.error)?.error;
@@ -45,6 +45,7 @@ export async function pullCloudData(state) {
     displayName: p.display_name,
     email: p.email,
     role: p.role,
+    verified: Boolean(p.verified),
   }));
 
   return {
@@ -79,7 +80,8 @@ export async function pushCloudData(state, currentUser) {
   const isAdmin = sess.session.user.email === ADMIN_EMAIL;
 
   // profile
-  const { password, id, username, displayName, email, role, ...rest } = currentUser; // eslint-disable-line no-unused-vars
+  // eslint-disable-next-line no-unused-vars
+  const { password, id, username, displayName, email, role, verified, followerCount, ...rest } = currentUser;
   const profileRow = { id: uid, username, display_name: displayName, email, role, data: rest, updated_at: new Date().toISOString() };
   if (changed('profile', profileRow)) await run('profile upsert', supabase.from('profiles').upsert(profileRow));
 

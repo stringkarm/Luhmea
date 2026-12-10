@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShieldCheck, Star, Trash2, Check, X, Plus, Ban } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge from '../components/VerifiedBadge';
 
 export default function AdminPage() {
   const {
@@ -16,6 +17,7 @@ export default function AdminPage() {
     toggleFeaturedRecipe,
     deleteRecipe,
     toggleSuspendUser,
+    toggleVerified,
     addCategory,
     setAuthModalOpen,
   } = useApp();
@@ -185,12 +187,25 @@ export default function AdminPage() {
                 <div className="flex items-center gap-3">
                   <UserAvatar user={u} size="md" />
                   <div>
-                    <p className="text-sm font-bold text-espresso">{u.displayName}</p>
+                    <p className="flex items-center gap-1 text-sm font-bold text-espresso">
+                      {u.displayName} <VerifiedBadge user={u} />
+                    </p>
                     <p className="text-xs text-coffee">
                       @{u.username} • {u.role} {u.isSuspended && '• SUSPENDED'}
                     </p>
                   </div>
                 </div>
+                <div className="flex items-center gap-2">
+                {u.email?.toLowerCase() !== 'kareumdevsupport@gmail.com' && (
+                  <button
+                    onClick={() => toggleVerified(u.id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                      u.verified ? 'bg-sky-500 text-white' : 'bg-white text-sky-600'
+                    }`}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" /> {u.verified ? 'Verified' : 'Verify'}
+                  </button>
+                )}
                 {u.id !== currentUser.id && (
                   <button
                     onClick={() => toggleSuspendUser(u.id)}
@@ -199,6 +214,7 @@ export default function AdminPage() {
                     <Ban className="h-3.5 w-3.5" /> {u.isSuspended ? 'Restore' : 'Suspend'}
                   </button>
                 )}
+                </div>
               </div>
             ))}
           </div>

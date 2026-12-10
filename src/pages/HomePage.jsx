@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import RecipeCard from '../components/RecipeCard';
+import VerifiedBadge, { formatCount } from '../components/VerifiedBadge';
 
 export default function HomePage() {
   const { recipes, categories, users } = useApp();
@@ -23,7 +24,7 @@ export default function HomePage() {
   const communityRecipes = recipes.filter((r) => !r.isOfficial).slice(0, 4);
   const trendingCreators = users
     .filter((u) => u.id !== 'user-luhmea-official')
-    .sort((a, b) => b.followers.length - a.followers.length)
+    .sort((a, b) => b.followerCount - a.followerCount)
     .slice(0, 4);
 
   const beverageCats = categories.filter((c) => c.group === 'beverage').slice(0, 6);
@@ -262,10 +263,13 @@ export default function HomePage() {
                   className="h-14 w-14 rounded-2xl object-cover"
                 />
                 <div className="min-w-0">
-                  <p className="truncate font-display text-base font-bold text-espresso">{creator.displayName}</p>
+                  <p className="flex items-center gap-1 truncate font-display text-base font-bold text-espresso">
+                    <span className="truncate">{creator.displayName}</span>
+                    <VerifiedBadge user={creator} />
+                  </p>
                   <p className="truncate text-xs text-coffee">@{creator.username}</p>
                   <p className="mt-1 text-[11px] font-semibold text-caramel-dark">
-                    {creator.specialties[0] || 'Creator'} • {creator.followers.length} followers
+                    {creator.specialties[0] || 'Creator'} • {formatCount(creator.followerCount)} followers
                   </p>
                 </div>
               </Link>

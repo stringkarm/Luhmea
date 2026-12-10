@@ -4,6 +4,7 @@ import { PlusCircle, Users, Flame, Clock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import RecipeCard from '../components/RecipeCard';
 import UserAvatar from '../components/UserAvatar';
+import VerifiedBadge, { formatCount } from '../components/VerifiedBadge';
 
 export default function CommunityPage() {
   const { recipes, categories, users } = useApp();
@@ -61,14 +62,17 @@ export default function CommunityPage() {
                 <div className="flex items-center gap-3">
                   <UserAvatar user={creator} size="lg" className="h-12 w-12 rounded-2xl" />
                   <div className="min-w-0">
-                    <p className="truncate font-display text-base font-bold text-espresso">{creator.displayName}</p>
+                    <p className="flex items-center gap-1 truncate font-display text-base font-bold text-espresso">
+                      <span className="truncate">{creator.displayName}</span>
+                      <VerifiedBadge user={creator} />
+                    </p>
                     <p className="truncate text-xs text-coffee">@{creator.username}</p>
                   </div>
                 </div>
                 <p className="mt-3 line-clamp-2 text-xs text-coffee">{creator.bio}</p>
                 <div className="mt-auto flex items-center justify-between pt-4 text-[11px] font-semibold text-caramel-dark">
                   <span>{creatorRecipes.length} recipe(s)</span>
-                  <span>{creator.followers.length} followers</span>
+                  <span>{formatCount(creator.followerCount)} followers</span>
                 </div>
               </Link>
             );
