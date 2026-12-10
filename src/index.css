@@ -8,8 +8,18 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
+  body {
+    background: #efe6d6;
+    background-attachment: fixed;
+  }
+
   h1, h2, h3, .font-display {
     font-family: 'Fraunces', Georgia, serif;
+  }
+
+  input, select, textarea {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
 }
 
@@ -19,6 +29,122 @@
   }
 }
 
+/* ============================================================
+   Modern glassmorphism layer
+   Turns the existing solid cream/white surfaces into frosted glass
+   ============================================================ */
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.42);
+  --glass-bg-strong: rgba(255, 255, 255, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 8px 32px rgba(75, 48, 40, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Vivid, layered mesh background behind the glass */
+#root > div:first-child {
+  background:
+    radial-gradient(60rem 40rem at 8% -5%, rgba(224, 160, 98, 0.55), transparent 60%),
+    radial-gradient(50rem 38rem at 100% 15%, rgba(143, 170, 135, 0.50), transparent 60%),
+    radial-gradient(45rem 35rem at 30% 105%, rgba(232, 120, 90, 0.30), transparent 60%),
+    radial-gradient(40rem 30rem at 85% 95%, rgba(120, 140, 200, 0.28), transparent 60%),
+    linear-gradient(135deg, #fbf5ea 0%, #f1e6d3 100%) !important;
+}
+
+.bg-white:not([class*='bg-white/']),
+.bg-cream-light:not([class*='bg-cream-light/']),
+.bg-cream:not([class*='bg-cream/']) {
+  background-color: var(--glass-bg-strong) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+.bg-cream-dark:not([class*='bg-cream-dark/']) {
+  background-color: rgba(237, 229, 214, 0.55) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+[class*='bg-white/'] {
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+}
+
+/* Large containers/cards: glass edge highlight and soft depth */
+.rounded-3xl,
+.rounded-\[2rem\],
+.rounded-2xl.shadow-soft,
+.rounded-2xl.shadow-card,
+.glass-card {
+  border-color: var(--glass-border) !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+.shadow-soft,
+.shadow-card,
+.shadow-elevated {
+  box-shadow: var(--glass-shadow) !important;
+}
+
+/* Subtle lift on interactive cards */
+a.rounded-3xl,
+a.rounded-2xl,
+article {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+a.rounded-3xl:hover,
+a.rounded-2xl:hover,
+article:hover {
+  transform: translateY(-3px);
+}
+
+/* Primary buttons: glossy glass */
+button.bg-espresso,
+a.bg-espresso,
+.bg-espresso:not(div):not(span) {
+  background-image: linear-gradient(135deg, rgba(104, 69, 58, 0.95), rgba(51, 31, 25, 0.95)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 22px rgba(51, 31, 25, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+button.bg-caramel,
+a.bg-caramel {
+  background-image: linear-gradient(135deg, #dba26a, #b9783f) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 22px rgba(168, 112, 61, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Inputs */
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+select,
+textarea {
+  background-color: rgba(255, 255, 255, 0.5) !important;
+  border-color: rgba(255, 255, 255, 0.7) !important;
+  box-shadow: inset 0 1px 3px rgba(75, 48, 40, 0.06);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: rgba(197, 139, 85, 0.8) !important;
+  box-shadow: 0 0 0 3px rgba(197, 139, 85, 0.25);
+}
+
+/* Sticky navigation / header glass */
+header,
+nav {
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+header {
+  background-color: rgba(255, 255, 255, 0.45) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+}
+
+/* Modals */
+.fixed.inset-0 {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
@@ -26,11 +152,11 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F3EB;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D7CBB8;
+  background: rgba(139, 94, 60, 0.35);
   border-radius: 9999px;
 }
 

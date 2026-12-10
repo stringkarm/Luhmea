@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { cloudEnabled, pullCloudData, pushCloudData, pullUserState, deleteCloudRecipe } from '../lib/cloudSync';
 import { INITIAL_CATEGORIES, ACHIEVEMENTS_CATALOG } from '../data/categories';
 import { SEED_USERS } from '../data/seedUsers';
 import { SEED_RECIPES, SEED_COMMENTS, SEED_REPORTS } from '../data/seedRecipes';
@@ -46,6 +47,8 @@ function loadInitialState() {
 
 export function AppProvider({ children }) {
   const [state, setState] = useState(loadInitialState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [toast, setToast] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -116,6 +119,57 @@ export function AppProvider({ children }) {
     () => state.users.find((u) => u.id === state.currentUserId) || null,
     [state.users, state.currentUserId]
   );
+
+  // ---- Supabase cloud sync ----
+  const syncedUserRef = useRef(null);
+
+  // Pull shared data (and personal progress after sign-in)
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    let cancelled = false;
+    (async () => {
+      const merged = await pullCloudData(stateRef.current);
+      if (cancelled) return;
+      const uid = stateRef.current.currentUserId;
+      const personal = uid && uid.length > 20 ? await pullUserState(uid) : null;
+      if (cancelled) return;
+      setState((prev) => {
+        const next = merged && !merged.error ? { ...prev, ...merged } : prev;
+        if (personal && uid) {
+          const union = (a, b) => Array.from(new Set([...(a || []), ...(b || [])]));
+          const localDone = prev.completedByUser[uid] || [];
+          const remoteDone = personal.completed || [];
+          const doneKeys = new Set(localDone.map((c) => `${c.recipeId}|${c.completedAt}`));
+          return {
+            ...next,
+            savedByUser: { ...prev.savedByUser, [uid]: union(prev.savedByUser[uid], personal.saved) },
+            viewedByUser: { ...prev.viewedByUser, [uid]: union(prev.viewedByUser[uid], personal.viewed) },
+            completedByUser: {
+              ...prev.completedByUser,
+              [uid]: [...localDone, ...remoteDone.filter((c) => !doneKeys.has(`${c.recipeId}|${c.completedAt}`))],
+            },
+            userRatings: { ...(personal.ratings || {}), ...prev.userRatings },
+          };
+        }
+        return next;
+      });
+      syncedUserRef.current = uid || 'anon';
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.currentUserId]);
+
+  // Push local changes (debounced) once the initial pull finished
+  useEffect(() => {
+    if (!cloudEnabled || !currentUser) return undefined;
+    if (syncedUserRef.current !== currentUser.id) return undefined;
+    const t = setTimeout(() => {
+      pushCloudData(state, currentUser).catch((e) => console.warn('[Luhmea] sync error', e));
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [state, currentUser]);
 
   // Real Auth Actions
   const signIn = async (email, password) => {
@@ -331,6 +385,7 @@ export function AppProvider({ children }) {
   };
 
   const deleteRecipe = (recipeId) => {
+    deleteCloudRecipe(recipeId);
     setState((prev) => ({
       ...prev,
       recipes: prev.recipes.filter((r) => r.id !== recipeId),
