@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Star, Trash2, Check, X, Plus, Ban } from 'lucide-react';
+import { ShieldCheck, Star, Trash2, Check, X, Plus, Ban, Search, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UserAvatar from '../components/UserAvatar';
-import VerifiedBadge from '../components/VerifiedBadge';
+import VerifiedBadge, { formatCount } from '../components/VerifiedBadge';
 
 export default function AdminPage() {
   const {
@@ -25,6 +25,8 @@ export default function AdminPage() {
   const [tab, setTab] = useState('reports');
   const [catName, setCatName] = useState('');
   const [catGroup, setCatGroup] = useState('beverage');
+  const [userQuery, setUserQuery] = useState('');
+  const [userFilter, setUserFilter] = useState('all');
 
   if (currentUser?.role !== 'admin') {
     return (
@@ -43,6 +45,30 @@ export default function AdminPage() {
       </div>
     );
   }
+
+  // ---- user stats / outstanding detection ----
+  const usersWithStats = users.map((u) => {
+    const mine = recipes.filter((r) => r.authorId === u.id && !r.isOfficial);
+    const likes = mine.reduce((a, r) => a + (r.likes?.length || 0), 0);
+    const rated = mine.filter((r) => r.ratingCount > 0);
+    const rating = rated.length ? Number((rated.reduce((a, r) => a + r.rating, 0) / rated.length).toFixed(1)) : 0;
+    const strong = mine.length >= 2 && likes >= 5 && rating >= 4.0;
+    const popular = mine.length >= 1 && u.followerCount >= 100;
+    const outstanding = !u.verified && !u.isSuspended && (strong || popular);
+    return { ...u, stats: { recipes: mine.length, likes, rating, outstanding } };
+  });
+  const eligibleCount = usersWithStats.filter((u) => u.stats.outstanding).length;
+  const q = userQuery.trim().toLowerCase().replace(/^@/, '');
+  const visibleUsers = usersWithStats
+    .filter((u) => {
+      if (userFilter === 'eligible' && !u.stats.outstanding) return false;
+      if (userFilter === 'verified' && !u.verified) return false;
+      if (userFilter === 'unverified' && u.verified) return false;
+      if (userFilter === 'suspended' && !u.isSuspended) return false;
+      if (!q) return true;
+      return [u.displayName, u.username, u.email, u.role].some((v) => (v || '').toLowerCase().includes(q));
+    })
+    .sort((a, b) => Number(b.stats.outstanding) - Number(a.stats.outstanding));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -181,14 +207,59 @@ export default function AdminPage() {
 
         {tab === 'users' && (
           <div className="space-y-3">
-            <h2 className="font-display text-xl font-bold text-espresso">Users ({users.length})</h2>
-            {users.map((u) => (
-              <div key={u.id} className="flex items-center justify-between rounded-2xl bg-cream-light p-3.5">
+            <h2 className="font-display text-xl font-bold text-espresso">
+              Users ({visibleUsers.length}/{users.length})
+            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-[220px] flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-coffee" />
+                <input
+                  value={userQuery}
+                  onChange={(e) => setUserQuery(e.target.value)}
+                  placeholder="Search by name, @username, email or role..."
+                  className="w-full rounded-full border border-espresso/15 py-2.5 pl-10 pr-4 text-sm outline-none"
+                />
+              </div>
+              {[
+                ['all', 'All'],
+                ['eligible', `Eligible (${eligibleCount})`],
+                ['verified', 'Verified'],
+                ['unverified', 'Not verified'],
+                ['suspended', 'Suspended'],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setUserFilter(key)}
+                  className={`rounded-full px-3.5 py-2 text-xs font-semibold ${
+                    userFilter === key ? 'bg-espresso text-cream' : 'bg-white text-espresso'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-coffee">
+              <Sparkles className="mr-1 inline h-3 w-3 text-amber-500" />
+              Outstanding = not yet verified, with 2+ published recipes, 5+ likes and a 4.0+ average rating (or 100+
+              followers with a published recipe).
+            </p>
+            {visibleUsers.length === 0 && <p className="py-6 text-center text-sm text-coffee">No users match your search.</p>}
+            {visibleUsers.map((u) => (
+              <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cream-light p-3.5">
                 <div className="flex items-center gap-3">
                   <UserAvatar user={u} size="md" />
                   <div>
                     <p className="flex items-center gap-1 text-sm font-bold text-espresso">
                       {u.displayName} <VerifiedBadge user={u} />
+                      {u.stats.outstanding && (
+                        <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                          <Sparkles className="h-3 w-3" /> Outstanding • eligible
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] text-coffee">
+                      {u.stats.recipes} recipes • {u.stats.likes} likes • ★ {u.stats.rating || '-'} •{' '}
+                      {formatCount(u.followerCount)} followers
                     </p>
                     <p className="text-xs text-coffee">
                       @{u.username} • {u.role} {u.isSuspended && '• SUSPENDED'}
