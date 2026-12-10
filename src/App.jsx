@@ -88,6 +88,7 @@ export default function App() {
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/creator/:id" element={<CreatorProfilePage />} />
               <Route path="/publish" element={<PublishRecipePage />} />
+              <Route path="/edit/:recipeId" element={<PublishRecipePage />} />
               <Route path="/my-kitchen" element={<MyKitchenPage />} />
               <Route path="/admin" element={<AdminPage />} />
             </Routes>

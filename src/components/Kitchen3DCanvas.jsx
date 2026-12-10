@@ -527,6 +527,18 @@ function BeverageStation({ simState, selectedUtensil, onContainerClick }) {
             ))}
           </group>
         )}
+        {simState.garnish === 'lemon' && (
+          <group position={[R_TOP - 0.02, GLASS_H / 2 - 0.02, 0]} rotation={[0.2, 0, -0.45]} castShadow>
+            <mesh>
+              <cylinderGeometry args={[0.21, 0.21, 0.045, 28]} />
+              <meshStandardMaterial color="#FACC15" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.001, 0]}>
+              <cylinderGeometry args={[0.175, 0.175, 0.048, 28]} />
+              <meshStandardMaterial color="#FEF08A" roughness={0.35} />
+            </mesh>
+          </group>
+        )}
 
         {/* Glass tumbler */}
         <mesh renderOrder={2}>
@@ -681,7 +693,11 @@ function FoodContents({ simState, onPlate }) {
   const hasButter = items.includes('butter');
   const hasScallions = items.includes('scallions') || simState.garnish === 'parsley';
   const genericItems = (simState.addedItems || []).filter(
-    (item) => !['garlic', 'rice', 'egg', 'pasta', 'scallions', 'oil', 'butter', 'cream'].includes(item.id)
+    (item) =>
+      item.type !== 'liquid' &&
+      item.type !== 'garnish' &&
+      !['garlic', 'rice', 'egg', 'pasta', 'scallions', 'oil', 'butter', 'cream'].includes(item.id) &&
+      !['garlic', 'rice', 'egg', 'pasta', 'scallions', 'butter'].includes(item.foodType)
   );
   const cooked = ['sauteed', 'toasted', 'plated'].includes(simState.cookedState);
 

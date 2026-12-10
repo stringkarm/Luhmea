@@ -6,6 +6,7 @@ import {
   Box,
   CheckCircle2,
   Clock,
+  Edit3,
   Flag,
   Heart,
   Share2,
@@ -238,13 +239,22 @@ export default function RecipeDetailPage() {
               <Flag className="h-4 w-4" />
             </button>
             {isOwner && (
-              <button
-                onClick={handleDelete}
-                title="Delete my recipe"
-                className="rounded-full border border-rose-200 bg-rose-50 p-3 text-rose-600 hover:bg-rose-100"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              <>
+                <Link
+                  to={`/edit/${recipe.id}`}
+                  title="Edit my recipe"
+                  className="rounded-full border border-espresso/15 bg-white p-3 text-espresso hover:bg-cream"
+                >
+                  <Edit3 className="h-4 w-4" />
+                </Link>
+                <button
+                  onClick={handleDelete}
+                  title="Delete my recipe"
+                  className="rounded-full border border-rose-200 bg-rose-50 p-3 text-rose-600 hover:bg-rose-100"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
             )}
           </div>
         </div>

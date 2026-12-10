@@ -83,8 +83,8 @@ export default function SimulatorPage() {
 
   const applyStepVisuals = (step, ingObj) => {
     const ve = step.visualEffect || {};
-    const isPour = step.requiredAction === 'pour' || ingObj?.type === 'liquid';
     const isStir = step.requiredAction === 'stir';
+    const isPour = step.requiredAction === 'pour' || (ingObj?.type === 'liquid' && !isStir);
 
     setSimState((prev) => {
       const nextAdded = ingObj ? [...prev.addedItems, ingObj] : prev.addedItems;
@@ -92,20 +92,21 @@ export default function SimulatorPage() {
         config.station === 'beverage' && isPour && ve.liquidLevel === undefined
           ? Math.min(0.88, prev.liquidLevel + 0.25)
           : prev.liquidLevel;
+      const extraPan = ingObj ? [ingObj.id, ...(ingObj.foodType ? [ingObj.foodType] : [])] : [];
 
       return {
         ...prev,
         liquidLevel: ve.liquidLevel !== undefined ? ve.liquidLevel : fallbackLevel,
         liquidColor: ve.liquidColor || (isPour && ingObj?.color ? ingObj.color : prev.liquidColor),
         hasIce: ve.addIce || ingObj?.type === 'ice' ? true : prev.hasIce,
-        hasBoba: ve.addBoba || ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
+        hasBoba: ve.addBoba || ingObj?.isBoba || ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
         foamTop: ve.foamTop ? true : prev.foamTop,
         garnish: ve.garnish || prev.garnish,
         heatLevel: ve.heatLevel !== undefined ? ve.heatLevel : prev.heatLevel,
         panItems: ve.panItems
-          ? Array.from(new Set([...prev.panItems, ...ve.panItems]))
+          ? Array.from(new Set([...prev.panItems, ...ve.panItems, ...extraPan]))
           : ingObj
-          ? Array.from(new Set([...prev.panItems, ingObj.id]))
+          ? Array.from(new Set([...prev.panItems, ...extraPan]))
           : prev.panItems,
         addedItems: nextAdded,
         cookedState: ve.cookedState || prev.cookedState,
@@ -136,10 +137,17 @@ export default function SimulatorPage() {
           : prev.liquidLevel,
       liquidColor: isLiquid && ingObj?.color ? ingObj.color : prev.liquidColor,
       hasIce: ingObj?.type === 'ice' ? true : prev.hasIce,
-      hasBoba: ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
-      garnish: ingObj?.type === 'garnish' ? ingObj.id : prev.garnish,
+      hasBoba: ingObj?.isBoba || ingObj?.id === 'boba-pearls' ? true : prev.hasBoba,
+      garnish:
+        ingObj?.type === 'garnish'
+          ? /lemon|lime|orange/i.test(ingObj.name || '')
+            ? 'lemon'
+            : ingObj.id
+          : prev.garnish,
       heatLevel: isFry ? 2 : prev.heatLevel,
-      panItems: ingObj ? Array.from(new Set([...prev.panItems, ingObj.id])) : prev.panItems,
+      panItems: ingObj
+        ? Array.from(new Set([...prev.panItems, ingObj.id, ...(ingObj.foodType ? [ingObj.foodType] : [])]))
+        : prev.panItems,
       addedItems: ingObj ? [...prev.addedItems, ingObj] : prev.addedItems,
       isPouring: isLiquid,
       pourColor: ingObj?.color || prev.pourColor,

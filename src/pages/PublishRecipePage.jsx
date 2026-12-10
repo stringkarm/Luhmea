@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Box, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { buildSimulationConfig, inferIngredientColor } from '../lib/simInference';
 
 const PRESET_PHOTOS = [
   'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=900&q=80',
@@ -11,8 +12,12 @@ const PRESET_PHOTOS = [
 ];
 
 export default function PublishRecipePage() {
-  const { categories, currentUser, setAuthModalOpen, publishRecipe, addCategory } = useApp();
+  const { recipeId } = useParams();
+  const { categories, recipes, currentUser, setAuthModalOpen, publishRecipe, updateRecipe, addCategory, showToast } = useApp();
   const navigate = useNavigate();
+
+  const existingRecipe = recipeId ? recipes.find((r) => r.id === recipeId) : null;
+  const isEditing = Boolean(existingRecipe);
 
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'iced-coffee');
@@ -46,6 +51,45 @@ export default function PublishRecipePage() {
   const [simContainer, setSimContainer] = useState('tall-glass'); // 'tall-glass' | 'skillet' | 'plate'
   const simStation = simContainer === 'tall-glass' ? 'beverage' : 'cooking';
 
+  useEffect(() => {
+    if (!existingRecipe) return;
+    setTitle(existingRecipe.title || '');
+    setCategoryId(existingRecipe.categoryId || categories[0]?.id || 'iced-coffee');
+    setDescription(existingRecipe.description || '');
+    setCoverImage(existingRecipe.coverImage || PRESET_PHOTOS[0]);
+    setPrepTime(existingRecipe.prepTime ?? 10);
+    setCookTime(existingRecipe.cookTime ?? 5);
+    setServings(existingRecipe.servings ?? 1);
+    setDifficulty(existingRecipe.difficulty || 'Beginner');
+    setEstimatedCost(existingRecipe.estimatedCost || '$2.50');
+    setEquipmentText((existingRecipe.equipment || []).join(', '));
+    setAllergensText((existingRecipe.allergens || []).join(', '));
+    setTipsText((existingRecipe.tips || [])[0] || '');
+    setVideoUrl(existingRecipe.videoUrl || '');
+    const simIngs = existingRecipe.simulationConfig?.availableIngredients || [];
+    setIngredients(
+      (existingRecipe.ingredients || []).map((ing, idx) => ({
+        ...ing,
+        color: ing.color || simIngs[idx]?.color || '',
+      }))
+    );
+    const sourceSteps =
+      existingRecipe.steps?.length
+        ? existingRecipe.steps
+        : (existingRecipe.simulationConfig?.steps || []).map((s) => ({
+            instruction: s.instruction,
+            requiredIngredient: '',
+            requiredQuantity: s.quantity || '',
+            requiredUtensil: '',
+            tip: s.tip || '',
+          }));
+    if (sourceSteps.length) setSteps(sourceSteps);
+    setEnable3D(Boolean(existingRecipe.has3DSimulation));
+    if (existingRecipe.simulationConfig?.container) {
+      setSimContainer(existingRecipe.simulationConfig.container);
+    }
+  }, [existingRecipe?.id]);
+
   const handleAddCategory = () => {
     const created = addCategory({ name: newCatName, group: newCatGroup });
     if (created) {
@@ -61,60 +105,23 @@ export default function PublishRecipePage() {
       setAuthModalOpen(true);
       return;
     }
-
-    let simulationConfig = null;
-    if (enable3D) {
-      const simIngredients = ingredients.map((ing, idx) => ({
-        id: `ing-${idx}`,
-        name: ing.name,
-        color: simStation === 'beverage' ? (idx % 2 === 0 ? '#F3ECE0' : '#6F4229') : '#E8C458',
-        type: ing.name.toLowerCase().includes('ice') ? 'ice' : 'liquid',
-        amountLabel: ing.quantity,
-      }));
-      const simUtensils =
-        simStation === 'beverage'
-          ? [
-              { id: 'pour-spout', name: 'Pour Pitcher', action: 'pour' },
-              { id: 'bar-spoon', name: 'Bar Spoon', action: 'stir' },
-            ]
-          : [
-              { id: 'pour-spout', name: 'Oil / Sauce Pitcher', action: 'pour' },
-              { id: 'spatula', name: 'Wooden Spatula', action: 'stir' },
-            ];
-
-      simulationConfig = {
-        station: simStation,
-        container: simContainer,
-        availableIngredients: simIngredients,
-        availableUtensils: simUtensils,
-        steps: steps.map((s, idx) => ({
-          stepNumber: idx + 1,
-          instruction: s.instruction,
-          requiredAction: idx === steps.length - 1 ? 'stir' : 'pour',
-          requiredIngredientId: `ing-${Math.min(idx, simIngredients.length - 1)}`,
-          requiredUtensilId: idx === steps.length - 1 ? simUtensils[1].id : simUtensils[0].id,
-          quantity: s.requiredQuantity || '1 portion',
-          tip: s.tip || tipsText,
-          visualEffect:
-            simStation === 'beverage'
-              ? {
-                  liquidLevel: Math.min(0.88, 0.25 + idx * 0.25),
-                  liquidColor: idx === 0 ? '#F5EFE2' : '#8B5E3C',
-                  addIce: s.instruction.toLowerCase().includes('ice'),
-                  stirAnimation: idx === steps.length - 1,
-                  foamTop: idx === steps.length - 1,
-                }
-              : {
-                  liquidLevel: 0.18,
-                  liquidColor: '#E8C458',
-                  heatLevel: simContainer === 'skillet' ? 2 : 0,
-                  cookedState: idx === steps.length - 1 ? 'plated' : 'toasted',
-                },
-        })),
-      };
+    if (isEditing && existingRecipe.authorId !== currentUser.id && currentUser.role !== 'admin') {
+      showToast('You can only edit your own recipes.', 'error');
+      return;
     }
 
-    const created = publishRecipe({
+    const simulationConfig = enable3D
+      ? buildSimulationConfig({
+          title,
+          station: simStation,
+          container: simContainer,
+          ingredients,
+          steps,
+          defaultTip: tipsText,
+        })
+      : null;
+
+    const payload = {
       title,
       categoryId,
       description,
@@ -128,13 +135,20 @@ export default function PublishRecipePage() {
       allergens: allergensText.split(',').map((s) => s.trim()).filter(Boolean),
       tips: [tipsText].filter(Boolean),
       videoUrl: videoUrl.trim() || null,
-      foodSafetyNote: 'Wash hands and use clean utensils before preparing.',
+      foodSafetyNote: existingRecipe?.foodSafetyNote || 'Wash hands and use clean utensils before preparing.',
       ingredients,
       steps: steps.map((s, idx) => ({ ...s, stepNumber: idx + 1 })),
       has3DSimulation: enable3D,
       simulationConfig,
-    });
+    };
 
+    if (isEditing) {
+      updateRecipe(existingRecipe.id, payload);
+      navigate(`/recipe/${existingRecipe.id}`);
+      return;
+    }
+
+    const created = publishRecipe(payload);
     if (created) {
       navigate(`/recipe/${created.id}`);
     }
@@ -144,9 +158,11 @@ export default function PublishRecipePage() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="rounded-[2rem] border border-espresso/10 bg-white p-6 shadow-soft sm:p-10">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-caramel-dark">
-          <Sparkles className="h-3.5 w-3.5" /> Community Publishing
+          <Sparkles className="h-3.5 w-3.5" /> {isEditing ? 'Edit Recipe' : 'Community Publishing'}
         </span>
-        <h1 className="mt-1 font-display text-3xl font-bold text-espresso">Share Your Recipe</h1>
+        <h1 className="mt-1 font-display text-3xl font-bold text-espresso">
+          {isEditing ? 'Update Your Recipe' : 'Share Your Recipe'}
+        </h1>
         <p className="mt-1 text-sm text-coffee">
           Publish your food or beverage specialty and optionally enable interactive 3D simulation steps.
         </p>
@@ -322,43 +338,57 @@ export default function PublishRecipePage() {
               </button>
             </div>
             <div className="space-y-2">
-              {ingredients.map((ing, idx) => (
-                <div key={idx} className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ingredient name"
-                    value={ing.name}
-                    onChange={(e) => {
-                      const next = [...ingredients];
-                      next[idx].name = e.target.value;
-                      setIngredients(next);
-                    }}
-                    className="flex-1 rounded-xl border border-espresso/15 bg-cream-light px-3 py-2 text-sm"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Quantity (e.g. 150 ml)"
-                    value={ing.quantity}
-                    onChange={(e) => {
-                      const next = [...ingredients];
-                      next[idx].quantity = e.target.value;
-                      setIngredients(next);
-                    }}
-                    className="w-40 rounded-xl border border-espresso/15 bg-cream-light px-3 py-2 text-sm"
-                  />
-                  {ingredients.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setIngredients(ingredients.filter((_, i) => i !== idx))}
-                      className="rounded-xl p-2 text-coffee hover:text-rose-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
+              {ingredients.map((ing, idx) => {
+                const displayColor = ing.color || inferIngredientColor(ing.name, simStation, title).color;
+                return (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      title="3D ingredient color"
+                      value={displayColor}
+                      onChange={(e) => {
+                        const next = [...ingredients];
+                        next[idx] = { ...next[idx], color: e.target.value };
+                        setIngredients(next);
+                      }}
+                      className="h-9 w-9 shrink-0 cursor-pointer rounded-xl border border-espresso/15 bg-white p-0.5"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ingredient name"
+                      value={ing.name}
+                      onChange={(e) => {
+                        const next = [...ingredients];
+                        next[idx] = { ...next[idx], name: e.target.value };
+                        setIngredients(next);
+                      }}
+                      className="flex-1 rounded-xl border border-espresso/15 bg-cream-light px-3 py-2 text-sm"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="Quantity (e.g. 150 ml)"
+                      value={ing.quantity}
+                      onChange={(e) => {
+                        const next = [...ingredients];
+                        next[idx] = { ...next[idx], quantity: e.target.value };
+                        setIngredients(next);
+                      }}
+                      className="w-36 rounded-xl border border-espresso/15 bg-cream-light px-3 py-2 text-sm sm:w-40"
+                    />
+                    {ingredients.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setIngredients(ingredients.filter((_, i) => i !== idx))}
+                        className="rounded-xl p-2 text-coffee hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -397,6 +427,16 @@ export default function PublishRecipePage() {
                     }}
                     className="flex-1 rounded-xl border border-espresso/15 bg-white px-3 py-2 text-sm"
                   />
+                  {steps.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setSteps(steps.filter((_, i) => i !== idx))}
+                      aria-label={`Delete step ${idx + 1}`}
+                      className="rounded-xl p-2 text-coffee hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -516,7 +556,7 @@ export default function PublishRecipePage() {
             type="submit"
             className="w-full rounded-full bg-espresso py-3.5 text-sm font-semibold text-cream shadow-card transition hover:bg-espresso-light"
           >
-            Publish Recipe to Luhmea
+            {isEditing ? 'Save Recipe Changes' : 'Publish Recipe to Luhmea'}
           </button>
         </form>
       </div>
